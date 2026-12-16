@@ -1,16 +1,30 @@
+
 const KEY = "warungManagerData";
 
 const emptyDB = {
-  products: [], sales: [], purchases: [], expenses: [],
-  capital: [], dailyChecks: [], cash: 0, bank: 0
+  products: [],
+  sales: [],
+  purchases: [],
+  expenses: [],
+  capital: [],
+  dailyChecks: [],
+  profitShares: [],
+  cash: 0,
+  bank: 0
 };
 
 let db;
+
 try {
   const old = JSON.parse(localStorage.getItem(KEY) || "null");
   db = { ...emptyDB, ...(old || {}) };
-  ["products", "sales", "purchases", "expenses", "capital", "dailyChecks"]
-    .forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
+
+  [
+    "products", "sales", "purchases", "expenses",
+    "capital", "dailyChecks", "profitShares"
+  ].forEach(k => {
+    if (!Array.isArray(db[k])) db[k] = [];
+  });
 } catch {
   db = { ...emptyDB };
 }
@@ -20,14 +34,29 @@ let currentPage = "dashboard";
 const $ = id => document.getElementById(id);
 const num = v => Number(v || 0);
 const rupiah = v => "Rp" + num(v).toLocaleString("id-ID");
+const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
 const today = () => {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({
-  "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;"
 })[c]);
-const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+const dateText = date => {
+  if (!date) return "-";
+  return new Date(date + "T00:00:00").toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+};
 
 function save() {
   localStorage.setItem(KEY, JSON.stringify(db));
@@ -35,46 +64,22 @@ function save() {
 }
 
 function updateHeader() {
-  const d = new Date();
-  const dateText = d.toLocaleDateString("id-ID", {
-    weekday:"long", day:"numeric", month:"long", year:"numeric"
-  });
-  if ($("todayLabel")) $("todayLabel").textContent = dateText;
+  const el = $("todayLabel");
+  if (el) {
+    el.textContent = new Date().toLocaleDateString("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+  }
 }
 
 function setTitle(title, description = "") {
-  $("pageTitle").textContent = title;
-  $("mobilePageTitle").textContent = title;
-  $("pageDescription").textContent = description;
+  if ($("pageTitle")) $("pageTitle").textContent = title;
+  if ($("mobilePageTitle")) $("mobilePageTitle").textContent = title;
+  if ($("pageDescription")) $("pageDescription").textContent = description;
 }
-
-function navigate(name) {
-  if (name === "more") {
-    name = currentPage === "capital" || currentPage === "expenses" ||
-      currentPage === "pending" ? "dashboard" : "capital";
-  }
-  currentPage = name;
-  document.querySelectorAll("[data-page]").forEach(b => {
-    b.classList.toggle("active", b.dataset.page === name);
-  });
-
-  const pages = {
-    dashboard: dashboardPage,
-    sales: salesPage,
-    products: productsPage,
-    purchases: purchasesPage,
-    pending: pendingPage,
-    capital: capitalPage,
-    expenses: expensesPage,
-    reports: reportsPage
-  };
-  (pages[name] || dashboardPage)();
-}
-
-document.addEventListener("click", e => {
-  const button = e.target.closest("[data-page]");
-  if (button) navigate(button.dataset.page);
-});
 
 function panel(title, subtitle, content) {
   return `
@@ -89,78 +94,187 @@ function panel(title, subtitle, content) {
 function stat(title, value, icon, color, note) {
   return `
     <div class="stat-card ${color || "green"}">
-      <div class="stat-top"><span>${title}</span><span class="stat-icon">${icon}</span></div>
+      <div class="stat-top">
+        <span>${title}</span>
+        <span class="stat-icon">${icon || ""}</span>
+      </div>
       <strong>${value}</strong>
       <small>${note || ""}</small>
     </div>`;
 }
 
+function field(label, name, type = "text", value = "", extra = "") {
+  return `
+    <div class="field">
+      <label>${label}</label>
+      <input type="${type}" name="${name}" value="${safe(value)}" ${extra}>
+    </div>`;
+}
+
+function selectField(label, name, options) {
+  return `
+    <div class="field">
+      <label>${label}</label>
+      <select name="${name}">${options}</select>
+    </div>`;
+}
+
+function stockValue() {
+  return db.products.reduce(
+    (sum, p) => sum + num(p.stock) * num(p.cost), 0
+  );
+}
+
+function totalOmzet() {
+  return db.sales.reduce((sum, x) => sum + num(x.total), 0);
+}
+
+function totalHPP() {
+  return db.sales.reduce((sum, x) => sum + num(x.cogs), 0);
+}
+
+function totalOperasional() {
+  return db.expenses
+    .filter(x => x.type === "Operasional")
+    .reduce((sum, x) => sum + num(x.amount), 0);
+}
+
+function labaBersih() {
+  return totalOmzet() - totalHPP() - totalOperasional();
+}
+
+function changeBalance(method, amount) {
+  if (method === "cash") db.cash = num(db.cash) + amount;
+  else db.bank = num(db.bank) + amount;
+}
+
+function productOptions() {
+  return db.products.map(p => `
+    <option value="${safe(p.id)}">
+      ${safe(p.name)} - stok ${num(p.stock)} ${safe(p.unit)}
+    </option>
+  `).join("");
+}
+
+function navigate(name) {
+  currentPage = name;
+
+  const mainPages = ["dashboard", "sales", "products", "reports"];
+  const activePage = mainPages.includes(name) ? name :
+    (name === "more" ? "more" : "more");
+
+  document.querySelectorAll("[data-page]").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === activePage);
+  });
+
+  const pages = {
+    dashboard: dashboardPage,
+    sales: salesPage,
+    products: productsPage,
+    reports: reportsPage,
+    more: morePage,
+    purchases: purchasesPage,
+    pending: pendingPage,
+    capital: capitalPage,
+    expenses: expensesPage,
+    sharing: sharingPage
+  };
+
+  (pages[name] || dashboardPage)();
+}
+
+document.addEventListener("click", event => {
+  const nav = event.target.closest("[data-page]");
+  if (nav) {
+    navigate(nav.dataset.page);
+    return;
+  }
+
+  if (event.target.closest("#addSaleRow")) {
+    addSaleRow();
+    return;
+  }
+
+  const remove = event.target.closest("[data-remove-sale]");
+  if (remove) {
+    const row = remove.closest(".sale-line");
+    if (row) row.remove();
+  }
+
+  const register = event.target.closest("[data-register]");
+  if (register) {
+    const name = register.dataset.register;
+    navigate("products");
+
+    const form = $("productForm");
+    if (form) {
+      form.elements.name.value = name;
+      form.elements.mode.value = "new";
+      toggleProductMode();
+    }
+  }
+
+  const settle = event.target.closest("#settleSharing");
+  if (settle) settleSharing();
+});
+
 function dashboardPage() {
-  setTitle("Dashboard", "Ringkasan aktivitas dan kondisi keuangan warung.");
+  setTitle("Dashboard", "Ringkasan aktivitas dan keuangan toko.");
+
   const date = today();
   const sales = db.sales.filter(x => x.date === date);
-  const expenses = db.expenses.filter(x => x.date === date && x.type === "Operasional");
-  const omzet = sales.reduce((s,x) => s + num(x.total), 0);
-  const expense = expenses.reduce((s,x) => s + num(x.amount), 0);
+  const expenses = db.expenses.filter(
+    x => x.date === date && x.type === "Operasional"
+  );
+
+  const omzet = sales.reduce((s, x) => s + num(x.total), 0);
+  const expense = expenses.reduce((s, x) => s + num(x.amount), 0);
+  const cash = num(db.cash);
+  const bank = num(db.bank);
   const pending = getPendingItems();
 
   $("content").innerHTML = `
     <div class="summary-grid">
-      ${stat("Omzet Hari Ini", rupiah(omzet), "↗", "green", "Total penjualan hari ini")}
-      ${stat("Saldo Cash", rupiah(db.cash), "▣", "orange", "Uang tunai tercatat")}
-      ${stat("Saldo QRIS", rupiah(db.bank), "▤", "blue", "Saldo pembayaran digital")}
-      ${stat("Pengeluaran Hari Ini", rupiah(expense), "↘", "red", "Biaya operasional")}
+      ${stat("Omzet Hari Ini", rupiah(omzet), "↗", "green", "Penjualan hari ini")}
+      ${stat("Total Omzet Keseluruhan", rupiah(totalOmzet()), "▤", "blue", "Sejak pembukuan dimulai")}
+      ${stat("Pengeluaran Hari Ini", rupiah(expense), "↘", "red", "Biaya operasional hari ini")}
     </div>
 
-    ${panel("Menu Cepat", "Akses fitur operasional warung.", `
+    ${panel("TOTAL UANG YANG TERSEDIA", "Gabungan uang tunai dan QRIS.", `
+      <div class="summary-grid">
+        ${stat("Total Cash + QRIS", rupiah(cash + bank), "", "green", "Total uang tersedia")}
+        ${stat("Cash", rupiah(cash), "", "orange", "Uang tunai")}
+        ${stat("QRIS", rupiah(bank), "", "blue", "Saldo QRIS")}
+      </div>
+    `)}
+
+    ${panel("Menu Cepat", "Akses menu utama toko.", `
       <div class="quick-grid">
-        <button class="quick-button" data-page="sales"><span>▣</span><strong>Rekap Penjualan</strong></button>
+        <button class="quick-button" data-page="sales"><span>▣</span><strong>Penjualan</strong></button>
         <button class="quick-button" data-page="products"><span>▦</span><strong>Barang & Stok</strong></button>
-        <button class="quick-button" data-page="purchases"><span>＋</span><strong>Pembelian Stok</strong></button>
         <button class="quick-button" data-page="reports"><span>▤</span><strong>Laporan</strong></button>
       </div>
     `)}
 
     <div class="content-grid">
-      ${panel("Aktivitas Hari Ini", "Ringkasan pencatatan harian.", `
-        <div class="info-row"><span>Jumlah catatan penjualan</span><strong>${sales.length}</strong></div>
+      ${panel("Aktivitas Hari Ini", "Ringkasan pencatatan hari ini.", `
+        <div class="info-row"><span>Catatan barang terjual</span><strong>${sales.length}</strong></div>
         <div class="info-row"><span>Omzet hari ini</span><strong class="positive">${rupiah(omzet)}</strong></div>
-        <div class="info-row"><span>Pengeluaran operasional</span><strong>${rupiah(expense)}</strong></div>
+        <div class="info-row"><span>Pengeluaran hari ini</span><strong>${rupiah(expense)}</strong></div>
         <div class="info-row"><span>Barang belum terdaftar</span><strong>${pending.length} jenis</strong></div>
       `)}
-      ${panel("Informasi Persediaan", "Kondisi data barang.", `
+      ${panel("Informasi Persediaan", "Kondisi persediaan toko.", `
         <div class="info-row"><span>Jumlah produk</span><strong>${db.products.length}</strong></div>
-        <div class="info-row"><span>Jenis barang belum terdaftar</span><strong>${pending.length}</strong></div>
-        <div class="info-row"><span>Jumlah catatan pembelian</span><strong>${db.purchases.length}</strong></div>
-        <div class="info-row"><span>Nilai stok tercatat</span><strong>${rupiah(stockValue())}</strong></div>
+        <div class="info-row"><span>Nilai persediaan</span><strong>${rupiah(stockValue())}</strong></div>
+        <div class="info-row"><span>Riwayat pembelian</span><strong>${db.purchases.length}</strong></div>
       `)}
     </div>
   `;
 }
 
-function stockValue() {
-  return db.products.reduce((s,p) => s + num(p.stock) * num(p.cost), 0);
-}
-
-function field(label, name, type = "text", value = "", extra = "") {
-  return `<div class="field">
-    <label>${label}</label>
-    <input type="${type}" name="${name}" value="${safe(value)}" ${extra}>
-  </div>`;
-}
-
-function selectField(label, name, options) {
-  return `<div class="field"><label>${label}</label><select name="${name}">${options}</select></div>`;
-}
-
-function productOptions() {
-  return db.products.map(p =>
-    `<option value="${safe(p.id)}">${safe(p.name)} — stok ${num(p.stock)} ${safe(p.unit)}</option>`
-  ).join("");
-}
-
 function productsPage() {
-  setTitle("Barang & Stok", "Kelola data barang dan persediaan toko.");
+  setTitle("Barang & Stok", "Kelola barang baru dan penambahan persediaan.");
+
   const rows = db.products.map(p => `
     <tr>
       <td><strong>${safe(p.name)}</strong></td>
@@ -168,114 +282,141 @@ function productsPage() {
       <td>${rupiah(p.cost)}</td>
       <td>${rupiah(p.sellPrice)}</td>
       <td>${safe(p.packName || "-")}</td>
-    </tr>`).join("");
+    </tr>
+  `).join("");
 
   $("content").innerHTML = `
-    ${panel("Tambah Barang atau Stok", "Satu menu untuk barang baru maupun stok barang yang sudah terdaftar.", `
+    ${panel("Tambah Barang atau Stok", "Barang baru dan penambahan stok menggunakan satu menu.", `
       <form id="productForm" class="form-card">
         <div class="form-grid">
           ${selectField("Tindakan", "mode", `
             <option value="new">Daftarkan barang baru</option>
-            <option value="restock">Tambah stok barang yang sudah ada</option>`)}
+            <option value="restock">Tambah stok barang terdaftar</option>
+          `)}
+
           <div class="field" id="existingField" style="display:none">
-            <label>Pilih barang</label><select name="productId">${productOptions()}</select>
+            <label>Pilih barang</label>
+            <select name="productId">${productOptions()}</select>
           </div>
+
           <div id="newFields" class="field full">
             <div class="form-grid">
-              ${field("Nama barang","name","text","","required placeholder='Contoh: Indomie goreng'")}
-              ${field("Satuan terkecil","unit","text","","required placeholder='bungkus, batang, butir'")}
-              ${field("Isi per kemasan pembelian","packContent","number","1","min='1' required")}
-              ${field("Nama kemasan","packName","text","","placeholder='dus, pak, krat'")}
-              ${field("Harga jual per satuan terkecil","sellPrice","number","","min='0'")}
+              ${field("Nama barang", "name", "text", "", "required")}
+              ${field("Satuan terkecil", "unit", "text", "", "required placeholder='bungkus, batang, butir'")}
+              ${field("Isi per kemasan pembelian", "packContent", "number", "1", "min='1' required")}
+              ${field("Nama kemasan", "packName", "text", "", "placeholder='dus, pak, krat'")}
+              ${field("Harga jual per satuan", "sellPrice", "number", "0", "min='0'")}
             </div>
           </div>
-          ${field("Jumlah kemasan dibeli","quantity","number","","min='0.01' step='any' required")}
-          ${field("Harga beli per kemasan","buyPrice","number","","min='0' required")}
-          ${selectField("Pembayaran","method",'<option value="cash">Cash</option><option value="bank">QRIS / Saldo</option>')}
+
+          ${field("Jumlah kemasan dibeli", "quantity", "number", "", "min='0.01' step='any' required")}
+          ${field("Harga beli per kemasan", "buyPrice", "number", "", "min='0' required")}
+          ${selectField("Pembayaran", "method", `
+            <option value="cash">Cash</option>
+            <option value="bank">QRIS</option>
+          `)}
         </div>
-        <p class="hint">Contoh: satu dus berisi 40 bungkus. Masukkan jumlah dus dan isi per kemasan 40. Stok otomatis dihitung dalam bungkus.</p>
+
+        <p class="hint">Contoh: 1 dus berisi 40 bungkus. Masukkan jumlah kemasan 1 dan isi per kemasan 40.</p>
         <div class="btn-row"><button class="btn">Simpan Barang / Stok</button></div>
       </form>
     `)}
+
     ${panel("Data Barang", "Daftar persediaan yang sudah terdaftar.", rows ? `
-      <div class="table-wrap"><table>
-        <thead><tr><th>Nama Barang</th><th>Stok</th><th>Modal / Unit</th><th>Harga Jual</th><th>Kemasan</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>` : `<div class="empty">Belum ada barang terdaftar.</div>`)}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Barang</th><th>Stok</th><th>Modal / Unit</th><th>Harga Jual</th><th>Kemasan</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    ` : `<div class="empty">Belum ada barang terdaftar.</div>`)}
   `;
 
-  $("productForm").addEventListener("change", e => {
-    if (e.target.name === "mode") toggleProductMode();
-  });
+  $("productForm").elements.mode.addEventListener("change", toggleProductMode);
   toggleProductMode();
 }
 
 function toggleProductMode() {
-  const mode = $("productForm").elements.mode.value;
-  $("existingField").style.display = mode === "restock" ? "flex" : "none";
-  $("newFields").style.display = mode === "new" ? "block" : "none";
+  const form = $("productForm");
+  if (!form) return;
+
+  const isNew = form.elements.mode.value === "new";
+  $("existingField").style.display = isNew ? "none" : "flex";
+  $("newFields").style.display = isNew ? "block" : "none";
 }
 
-function purchasesPage() {
-  setTitle("Pembelian Stok", "Riwayat barang yang dibeli untuk persediaan.");
-  const rows = db.purchases.slice().reverse().map(x => {
-    const p = db.products.find(p => p.id === x.productId);
-    return `<tr><td>${safe(x.date)}</td><td>${safe(p?.name || "Barang")}</td>
-      <td>${num(x.quantity)} ${safe(p?.unit || "")}</td>
-      <td>${rupiah(x.total)}</td><td>${x.method === "cash" ? "Cash" : "QRIS"}</td></tr>`;
-  }).join("");
+function addSaleRow() {
+  const container = $("saleLines");
+  if (!container) return;
 
-  $("content").innerHTML = `
-    ${panel("Pencatatan Pembelian", "Pembelian stok dilakukan melalui menu Barang & Stok.", `
-      <p>Untuk menambah barang baru atau menambah stok barang yang sudah ada, gunakan satu menu pengelolaan stok.</p>
-      <button class="btn" data-page="products">Buka Barang & Stok</button>
-    `)}
-    ${panel("Riwayat Pembelian", "Daftar pembelian yang sudah dicatat.", rows ? `
-      <div class="table-wrap"><table>
-        <thead><tr><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Total Beli</th><th>Pembayaran</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>` : `<div class="empty">Belum ada riwayat pembelian.</div>`)}
+  const row = document.createElement("div");
+  row.className = "sale-line panel";
+  row.innerHTML = `
+    <div class="form-grid">
+      ${selectField("Barang", "productId", `
+        <option value="">Pilih barang</option>${productOptions()}
+      `)}
+      ${field("Jumlah terjual", "quantity", "number", "", "min='0.01' step='any' required")}
+      ${field("Harga jual per satuan", "price", "", "", "min='0' required")}
+      ${selectField("Pembayaran", "method", `
+        <option value="cash">Cash</option>
+        <option value="bank">QRIS</option>
+      `)}
+    </div>
+    <button type="button" class="btn secondary" data-remove-sale>Hapus baris</button>
   `;
+
+  container.appendChild(row);
 }
 
 function salesPage() {
-  setTitle("Rekap Penjualan", "Catat barang terjual dan cocokkan uang harian.");
+  setTitle("Penjualan", "Catat semua barang yang terjual dalam satu rekap harian.");
+
   const date = today();
 
   $("content").innerHTML = `
-    ${panel("Input Penjualan Harian", "Masukkan barang yang terjual selama hari ini.", `
+    ${panel("Rekap Penjualan Harian", "Tambahkan beberapa barang sekaligus sebelum menyimpan.", `
       <form id="salesForm" class="form-card">
-        <div class="form-grid">
-          ${field("Tanggal penjualan","date","date",date,"required")}
-          ${selectField("Status barang","status",`
-            <option value="registered">Barang sudah terdaftar</option>
-            <option value="unknown">Barang belum terdaftar</option>`)}
-          <div class="field" id="registeredField">
-            <label>Pilih barang</label><select name="productId">${productOptions()}</select>
+        ${field("Tanggal penjualan", "date", "date", date, "required")}
+
+        <div id="saleLines">
+          <div class="sale-line panel">
+            <div class="form-grid">
+              ${selectField("Barang", "productId", `
+                <option value="">Pilih barang</option>${productOptions()}
+              `)}
+              ${field("Jumlah terjual", "quantity", "number", "", "min='0.01' step='any' required")}
+              ${field("Harga jual per satuan", "price", "number", "", "min='0' required")}
+              ${selectField("Pembayaran", "method", `
+                <option value="cash">Cash</option>
+                <option value="bank">QRIS</option>
+              `)}
+            </div>
+            <button type="button" class="btn secondary" data-remove-sale>Hapus baris</button>
           </div>
-          <div class="field" id="unknownField" style="display:none">
-            <label>Nama barang</label><input name="unknownName" placeholder="Nama barang">
-            <label>Satuan</label><input name="unknownUnit" placeholder="butir, batang, bungkus">
-          </div>
-          ${field("Jumlah terjual","quantity","number","","min='0.01' step='any' required")}
-          ${field("Harga jual per satuan","price","number","","min='0' required")}
-          ${selectField("Metode pembayaran","method",'<option value="cash">Cash</option><option value="bank">QRIS / Saldo</option>')}
         </div>
-        <div class="btn-row"><button class="btn">Simpan Penjualan</button></div>
+
+        <div class="btn-row">
+          <button type="button" class="btn secondary" id="addSaleRow">+ Tambah Barang</button>
+          <button class="btn">Simpan Semua Penjualan</button>
+        </div>
       </form>
     `)}
-    ${panel("Rekap Penjualan", "Penjualan pada tanggal yang dipilih.", `
-      <div class="field" style="max-width:220px;margin-bottom:14px">
-        <label>Lihat tanggal</label><input type="date" id="salesDate" value="${date}">
+
+    ${panel("Riwayat Penjualan", "Pilih tanggal untuk melihat rekap penjualan.", `
+      <div class="field" style="max-width:220px">
+        <label>Lihat tanggal</label>
+        <input type="date" id="salesDate" value="${date}">
       </div>
       <div id="salesTable">${dailySalesTable(date)}</div>
     `)}
-    ${panel("Pencocokan Uang Aktual", "Bandingkan penerimaan penjualan dengan uang yang benar-benar dihitung.", `
+
+    ${panel("Pencocokan Uang Aktual", "Bandingkan uang yang seharusnya diterima dengan uang yang dihitung.", `
       <form id="checkForm" class="form-card">
         <div class="form-grid">
-          ${field("Tanggal","date","date",date,"required")}
-          ${field("Cash aktual dari penjualan","cashActual","number","","min='0' required")}
-          ${field("QRIS aktual dari penjualan","bankActual","number","","min='0' required")}
+          ${field("Tanggal", "date", "date", date, "required")}
+          ${field("Cash aktual dari penjualan", "cashActual", "number", "", "min='0' required")}
+          ${field("QRIS aktual dari penjualan", "bankActual", "number", "", "min='0' required")}
         </div>
         <div class="btn-row"><button class="btn">Simpan Pencocokan</button></div>
       </form>
@@ -283,37 +424,42 @@ function salesPage() {
     `)}
   `;
 
-  $("salesForm").elements.status.addEventListener("change", toggleSaleMode);
   $("salesDate").addEventListener("change", e => {
     $("salesTable").innerHTML = dailySalesTable(e.target.value);
   });
-  toggleSaleMode();
-}
-
-function toggleSaleMode() {
-  const unknown = $("salesForm").elements.status.value === "unknown";
-  $("registeredField").style.display = unknown ? "none" : "flex";
-  $("unknownField").style.display = unknown ? "flex" : "none";
 }
 
 function dailySalesTable(date) {
   const rows = db.sales.filter(x => x.date === date);
-  if (!rows.length) return `<div class="empty">Belum ada penjualan pada tanggal ini.</div>`;
 
-  const total = rows.reduce((s,x) => s + num(x.total), 0);
-  const cash = rows.filter(x => x.method === "cash").reduce((s,x) => s + num(x.total), 0);
-  const bank = rows.filter(x => x.method === "bank").reduce((s,x) => s + num(x.total), 0);
+  if (!rows.length) {
+    return `<div class="empty">Belum ada penjualan pada tanggal ini.</div>`;
+  }
+
+  const cash = rows.filter(x => x.method === "cash")
+    .reduce((s, x) => s + num(x.total), 0);
+
+  const bank = rows.filter(x => x.method === "bank")
+    .reduce((s, x) => s + num(x.total), 0);
+
+  const total = cash + bank;
 
   return `
-    <div class="table-wrap"><table>
-      <thead><tr><th>Barang</th><th>Jumlah</th><th>Pembayaran</th><th>Total</th></tr></thead>
-      <tbody>${rows.map(x => `<tr>
-        <td>${safe(x.name)} ${x.registered ? "" : "<small>(Belum terdaftar)</small>"}</td>
-        <td>${num(x.quantity)} ${safe(x.unit)}</td>
-        <td>${x.method === "cash" ? "Cash" : "QRIS"}</td>
-        <td><strong>${rupiah(x.total)}</strong></td>
-      </tr>`).join("")}</tbody>
-    </table></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Barang</th><th>Jumlah</th><th>Pembayaran</th><th>Total</th></tr></thead>
+        <tbody>
+          ${rows.map(x => `
+            <tr>
+              <td>${safe(x.name)} ${x.registered ? "" : "<small>(Belum terdaftar)</small>"}</td>
+              <td>${num(x.quantity)} ${safe(x.unit)}</td>
+              <td>${x.method === "cash" ? "Cash" : "QRIS"}</td>
+              <td><strong>${rupiah(x.total)}</strong></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
     <div class="info-row"><span>Penerimaan Cash</span><strong>${rupiah(cash)}</strong></div>
     <div class="info-row"><span>Penerimaan QRIS</span><strong>${rupiah(bank)}</strong></div>
     <div class="info-row"><span>Total Omzet</span><strong class="positive">${rupiah(total)}</strong></div>
@@ -322,141 +468,346 @@ function dailySalesTable(date) {
 
 function checkResult(date) {
   const check = db.dailyChecks.find(x => x.date === date);
-  if (!check) return `<div class="empty">Belum ada pencocokan uang pada tanggal ini.</div>`;
+
+  if (!check) {
+    return `<div class="empty">Belum ada pencocokan uang pada tanggal ini.</div>`;
+  }
+
   const rows = db.sales.filter(x => x.date === date);
-  const cash = rows.filter(x => x.method === "cash").reduce((s,x) => s + num(x.total), 0);
-  const bank = rows.filter(x => x.method === "bank").reduce((s,x) => s + num(x.total), 0);
+  const cash = rows.filter(x => x.method === "cash")
+    .reduce((s, x) => s + num(x.total), 0);
+  const bank = rows.filter(x => x.method === "bank")
+    .reduce((s, x) => s + num(x.total), 0);
+
   const cashDiff = num(check.cashActual) - cash;
   const bankDiff = num(check.bankActual) - bank;
+
   return `
-    <div class="info-row"><span>Selisih Cash</span><strong class="${cashDiff < 0 ? "negative" : "positive"}">${rupiah(cashDiff)}</strong></div>
-    <div class="info-row"><span>Selisih QRIS</span><strong class="${bankDiff < 0 ? "negative" : "positive"}">${rupiah(bankDiff)}</strong></div>
+    <div class="info-row"><span>Selisih Cash</span><strong>${rupiah(cashDiff)}</strong></div>
+    <div class="info-row"><span>Selisih QRIS</span><strong>${rupiah(bankDiff)}</strong></div>
   `;
 }
 
 function getPendingItems() {
   const map = {};
+
   db.sales.filter(x => !x.registered).forEach(x => {
     const key = x.name.trim().toLowerCase();
-    if (!map[key]) map[key] = { name:x.name, unit:x.unit || "", quantity:0, total:0 };
+
+    if (!map[key]) {
+      map[key] = {
+        name: x.name,
+        unit: x.unit || "",
+        quantity: 0,
+        total: 0
+      };
+    }
+
     map[key].quantity += num(x.quantity);
     map[key].total += num(x.total);
   });
+
   return Object.values(map);
 }
 
+function morePage() {
+  setTitle("Lainnya", "Fitur tambahan pengelolaan toko.");
+
+  $("content").innerHTML = `
+    ${panel("Menu Tambahan", "Fitur yang tidak ditampilkan di menu utama.", `
+      <div class="quick-grid">
+        <button class="quick-button" data-page="purchases"><span>＋</span><strong>Pembelian Stok</strong></button>
+        <button class="quick-button" data-page="pending"><span>▦</span><strong>Barang Belum Terdaftar</strong></button>
+        <button class="quick-button" data-page="capital"><span>＋</span><strong>Modal & Saldo</strong></button>
+        <button class="quick-button" data-page="expenses"><span>↘</span><strong>Pengeluaran</strong></button>
+        <button class="quick-button" data-page="sharing"><span>◈</span><strong>Pembagian Keuntungan</strong></button>
+      </div>
+    `)}
+  `;
+}
+
+function purchasesPage() {
+  setTitle("Pembelian Stok", "Riwayat pembelian barang untuk persediaan toko.");
+
+  const rows = db.purchases.slice().reverse().map(x => {
+    const p = db.products.find(p => p.id === x.productId);
+
+    return `
+      <tr>
+        <td>${safe(x.date)}</td>
+        <td>${safe(p?.name || "Barang")}</td>
+        <td>${num(x.quantity)} ${safe(p?.unit || "")}</td>
+        <td>${rupiah(x.total)}</td>
+        <td>${x.method === "cash" ? "Cash" : "QRIS"}</td>
+      </tr>`;
+  }).join("");
+
+  $("content").innerHTML = `
+    ${panel("Pembelian Barang", "Tambah barang baru atau stok melalui menu Barang & Stok.", `
+      <p>Catat pembelian melalui menu persediaan agar jumlah stok dan modal barang ikut diperbarui.</p>
+      <button class="btn" data-page="products">Buka Barang & Stok</button>
+    `)}
+    ${panel("Riwayat Pembelian", "Daftar pembelian yang pernah dicatat.", rows ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Total Beli</th><th>Metode</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    ` : `<div class="empty">Belum ada pembelian.</div>`)}
+  `;
+}
+
 function pendingPage() {
-  setTitle("Barang Belum Terdaftar", "Barang yang sudah terjual tetapi belum masuk database stok.");
+  setTitle("Barang Belum Terdaftar", "Barang yang terjual tetapi belum masuk data stok.");
+
   const items = getPendingItems();
 
-  $("content").innerHTML = panel("Daftar Barang", "Penjualan barang ini sudah masuk ke omzet.", items.length ? `
-    <div class="table-wrap"><table>
-      <thead><tr><th>Nama Barang</th><th>Terjual</th><th>Omzet</th><th>Aksi</th></tr></thead>
-      <tbody>${items.map(x => `<tr>
-        <td>${safe(x.name)}</td><td>${x.quantity} ${safe(x.unit)}</td>
-        <td>${rupiah(x.total)}</td><td><button class="btn secondary" data-register="${safe(x.name)}">Daftarkan</button></td>
-      </tr>`).join("")}</tbody>
-    </table></div>
-    <p class="hint">Mendaftarkan barang tidak akan menambahkan penjualan kedua kali. Riwayat penjualan lama tetap tersimpan.</p>
-  ` : `<div class="empty">Tidak ada barang yang belum terdaftar.</div>`);
-
-  $("content").querySelectorAll("[data-register]").forEach(b => {
-    b.addEventListener("click", () => {
-      sessionStorage.setItem("draftProductName", b.dataset.register);
-      navigate("products");
-      const form = $("productForm");
-      form.elements.name.value = b.dataset.register;
-    });
-  });
+  $("content").innerHTML = panel(
+    "Daftar Barang", "Penjualan barang ini tetap masuk ke omzet.",
+    items.length ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nama Barang</th><th>Terjual</th><th>Omzet</th><th>Aksi</th></tr></thead>
+          <tbody>
+            ${items.map(x => `
+              <tr>
+                <td>${safe(x.name)}</td>
+                <td>${x.quantity} ${safe(x.unit)}</td>
+                <td>${rupiah(x.total)}</td>
+                <td><button class="btn secondary" data-register="${safe(x.name)}">Daftarkan</button></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Pendaftaran tidak membuat penjualan lama tercatat dua kali.</p>
+    ` : `<div class="empty">Tidak ada barang yang belum terdaftar.</div>`
+  );
 }
 
 function capitalPage() {
-  setTitle("Modal & Saldo", "Catat modal awal atau tambahan modal warung.");
+  setTitle("Modal & Saldo", "Catat uang modal yang masuk ke toko.");
+
   const rows = db.capital.slice().reverse().map(x => `
-    <tr><td>${safe(x.date)}</td><td>${safe(x.note || "Modal")}</td>
-    <td>${rupiah(x.amount)}</td><td>${x.method === "cash" ? "Cash" : "QRIS"}</td></tr>
+    <tr>
+      <td>${safe(x.date)}</td>
+      <td>${safe(x.note || "Modal")}</td>
+      <td>${rupiah(x.amount)}</td>
+      <td>${x.method === "cash" ? "Cash" : "QRIS"}</td>
+    </tr>
   `).join("");
 
   $("content").innerHTML = `
-    ${panel("Saldo Saat Ini", "Posisi saldo berdasarkan seluruh transaksi tercatat.", `
+    ${panel("Saldo Saat Ini", "Posisi uang yang tercatat.", `
       <div class="summary-grid">
-        ${stat("Saldo Cash",rupiah(db.cash),"▣","orange","Uang tunai")}
-        ${stat("Saldo QRIS",rupiah(db.bank),"▤","blue","Saldo digital")}
+        ${stat("TOTAL UANG YANG TERSEDIA", rupiah(num(db.cash) + num(db.bank)), "", "green", "Cash + QRIS")}
+        ${stat("Cash", rupiah(db.cash), "", "orange", "Uang tunai")}
+        ${stat("QRIS", rupiah(db.bank), "", "blue", "Saldo digital")}
       </div>
     `)}
     ${panel("Tambah Modal", "Catat uang yang dimasukkan sebagai modal toko.", `
       <form id="capitalForm" class="form-card">
         <div class="form-grid">
-          ${field("Tanggal","date","date",today(),"required")}
-          ${field("Keterangan","note","text","","placeholder='Modal awal warung'")}
-          ${field("Jumlah modal","amount","number","","min='1' required")}
-          ${selectField("Masuk ke","method",'<option value="cash">Cash</option><option value="bank">QRIS / Saldo</option>')}
+          ${field("Tanggal", "date", "date", today(), "required")}
+          ${field("Keterangan", "note", "text", "", "placeholder='Modal awal warung'")}
+          ${field("Jumlah modal", "amount", "number", "", "min='1' required")}
+          ${selectField("Masuk ke", "method", `
+            <option value="cash">Cash</option>
+            <option value="bank">QRIS</option>
+          `)}
         </div>
         <div class="btn-row"><button class="btn">Simpan Modal</button></div>
       </form>
     `)}
     ${panel("Riwayat Modal", "Daftar modal yang pernah dimasukkan.", rows ? `
-      <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Jumlah</th><th>Metode</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Jumlah</th><th>Metode</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      </div>
     ` : `<div class="empty">Belum ada catatan modal.</div>`)}
   `;
 }
 
 function expensesPage() {
-  setTitle("Pengeluaran", "Pisahkan biaya operasional dengan pengambilan pribadi.");
+  setTitle("Pengeluaran", "Pisahkan biaya operasional dan pengambilan pribadi.");
+
   const rows = db.expenses.slice().reverse().map(x => `
-    <tr><td>${safe(x.date)}</td><td>${safe(x.note)}</td><td>${safe(x.type)}</td>
-    <td>${rupiah(x.amount)}</td><td>${x.method === "cash" ? "Cash" : "QRIS"}</td></tr>
+    <tr>
+      <td>${safe(x.date)}</td>
+      <td>${safe(x.category || x.note || "-")}</td>
+      <td>${safe(x.type)}</td>
+      <td>${rupiah(x.amount)}</td>
+      <td>${x.method === "cash" ? "Cash" : "QRIS"}</td>
+    </tr>
   `).join("");
 
   $("content").innerHTML = `
-    ${panel("Catat Pengeluaran", "Pengeluaran operasional mengurangi laba. Prive bukan biaya operasional.", `
+    ${panel("Catat Pengeluaran", "Operasional mengurangi laba. Prive bukan biaya operasional.", `
       <form id="expenseForm" class="form-card">
         <div class="form-grid">
-          ${field("Tanggal","date","date",today(),"required")}
-          ${field("Keterangan","note","text","","placeholder='Listrik, transportasi, dll.'")}
-          ${selectField("Jenis pengeluaran","type",'<option value="Operasional">Operasional warung</option><option value="Prive">Pengambilan pribadi</option>')}
-          ${field("Jumlah","amount","number","","min='1' required")}
-          ${selectField("Dibayar dari","method",'<option value="cash">Cash</option><option value="bank">QRIS / Saldo</option>')}
+          ${field("Tanggal", "date", "date", today(), "required")}
+          ${selectField("Kategori", "category", `
+            <option value="Token Listrik">Token Listrik</option>
+            <option value="Keperluan Toko">Keperluan Toko</option>
+            <option value="Transportasi">Transportasi</option>
+            <option value="Lainnya">Lainnya</option>
+          `)}
+          ${field("Keterangan", "note", "text", "", "placeholder='Keterangan tambahan'")}
+          ${selectField("Jenis", "type", `
+            <option value="Operasional">Operasional warung</option>
+            <option value="Prive">Pengambilan pribadi</option>
+          `)}
+          ${field("Jumlah", "amount", "number", "", "min='1' required")}
+          ${selectField("Dibayar dari", "method", `
+            <option value="cash">Cash</option>
+            <option value="bank">QRIS</option>
+          `)}
         </div>
         <div class="btn-row"><button class="btn">Simpan Pengeluaran</button></div>
       </form>
     `)}
-    ${panel("Riwayat Pengeluaran", "Seluruh pengeluaran yang tercatat.", rows ? `
-      <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Jenis</th><th>Jumlah</th><th>Metode</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${panel("Riwayat Pengeluaran", "Seluruh pengeluaran yang pernah dicatat.", rows ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tanggal</th><th>Kategori</th><th>Jenis</th><th>Jumlah</th><th>Metode</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
     ` : `<div class="empty">Belum ada pengeluaran.</div>`)}
   `;
 }
 
 function reportsPage() {
-  setTitle("Laporan Keuangan", "Ringkasan omzet, modal barang, dan keuntungan.");
-  const omzet = db.sales.reduce((s,x) => s + num(x.total), 0);
-  const cogs = db.sales.reduce((s,x) => s + num(x.cogs), 0);
-  const operational = db.expenses.filter(x => x.type === "Operasional")
-    .reduce((s,x) => s + num(x.amount), 0);
+  setTitle("Laporan", "Ringkasan omzet, HPP, dan keuntungan toko.");
+
+  const omzet = totalOmzet();
+  const cogs = totalHPP();
+  const operational = totalOperasional();
   const gross = omzet - cogs;
   const net = gross - operational;
+  const prive = db.expenses
+    .filter(x => x.type === "Prive")
+    .reduce((s, x) => s + num(x.amount), 0);
 
   $("content").innerHTML = `
-    ${panel("Ringkasan Keuangan", "Akumulasi sejak pembukuan dimulai.", `
+    ${panel("Ringkasan Keuangan", "Akumulasi seluruh transaksi yang sudah dicatat.", `
       <div class="summary-grid">
-        ${stat("Total Omzet",rupiah(omzet),"↗","green","Seluruh penjualan")}
-        ${stat("Total HPP",rupiah(cogs),"▦","blue","Modal barang terjual")}
-        ${stat("Laba Kotor",rupiah(gross),"◈","orange","Omzet dikurangi HPP")}
-        ${stat("Laba Bersih",rupiah(net),"✓","green","Setelah biaya operasional")}
+        ${stat("Total Omzet", rupiah(omzet), "↗", "green", "Seluruh penjualan")}
+        ${stat("Total HPP", rupiah(cogs), "▦", "blue", "Modal barang terjual")}
+        ${stat("Laba Kotor", rupiah(gross), "◈", "orange", "Omzet dikurangi HPP")}
+        ${stat("Laba Bersih", rupiah(net), "✓", "green", "Setelah biaya operasional")}
       </div>
       <div class="info-row"><span>Pengeluaran operasional</span><strong>${rupiah(operational)}</strong></div>
-      <div class="info-row"><span>Pengambilan pribadi (Prive)</span><strong>${rupiah(db.expenses.filter(x => x.type === "Prive").reduce((s,x) => s + num(x.amount), 0))}</strong></div>
-      <div class="info-row"><span>Saldo Cash</span><strong>${rupiah(db.cash)}</strong></div>
+      <div class="info-row"><span>Pengambilan pribadi</span><strong>${rupiah(prive)}</strong></div>
+      <div class="info-row"><span>Uang Cash</span><strong>${rupiah(db.cash)}</strong></div>
       <div class="info-row"><span>Saldo QRIS</span><strong>${rupiah(db.bank)}</strong></div>
+      <div class="info-row"><span>Total uang tersedia</span><strong>${rupiah(num(db.cash) + num(db.bank))}</strong></div>
       <div class="info-row"><span>Nilai stok saat ini</span><strong>${rupiah(stockValue())}</strong></div>
-      <p class="hint">HPP barang yang belum terdaftar belum dapat dihitung sebelum modal barang dilengkapi. Laba bersih ini merupakan perkiraan berdasarkan data yang sudah dicatat.</p>
+      <p class="hint">Laba bersih dihitung dari omzet dikurangi HPP dan biaya operasional. Prive tidak mengurangi laba. HPP barang belum terdaftar belum dapat dihitung.</p>
+      <button class="btn" data-page="sharing">Lihat Pembagian Keuntungan</button>
     `)}
   `;
 }
 
-function changeBalance(method, amount) {
-  if (method === "cash") db.cash += amount;
-  else db.bank += amount;
+function dateOffset(daysAgo) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return todayFromDate(d);
+}
+
+function todayFromDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function periodProfit(start, end) {
+  const sales = db.sales.filter(x => x.date >= start && x.date <= end);
+  const expenses = db.expenses.filter(
+    x => x.type === "Operasional" && x.date >= start && x.date <= end
+  );
+
+  const omzet = sales.reduce((s, x) => s + num(x.total), 0);
+  const hpp = sales.reduce((s, x) => s + num(x.cogs), 0);
+  const biaya = expenses.reduce((s, x) => s + num(x.amount), 0);
+
+  return { omzet, hpp, biaya, net: omzet - hpp - biaya };
+}
+
+function sharingPage() {
+  setTitle("Pembagian Keuntungan", "Pembagian laba bersih dengan perbandingan 50:50.");
+
+  const start = dateOffset(6);
+  const end = today();
+  const profit = periodProfit(start, end);
+  const myShare = Math.max(0, profit.net) / 2;
+  const grandmaShare = Math.max(0, profit.net) / 2;
+
+  const rows = db.profitShares.slice().reverse().map(x => `
+    <tr>
+      <td>${safe(x.start)} s/d ${safe(x.end)}</td>
+      <td>${rupiah(x.net)}</td>
+      <td>${rupiah(x.myShare)}</td>
+      <td>${rupiah(x.grandmaShare)}</td>
+    </tr>
+  `).join("");
+
+  $("content").innerHTML = `
+    ${panel("Perhitungan 7 Hari Terakhir", `${dateText(start)} sampai ${dateText(end)}.`, `
+      <div class="summary-grid">
+        ${stat("Omzet Periode", rupiah(profit.omzet), "", "green", "Penjualan")}
+        ${stat("HPP", rupiah(profit.hpp), "", "blue", "Modal barang terjual")}
+        ${stat("Biaya Operasional", rupiah(profit.biaya), "", "red", "Pengeluaran toko")}
+        ${stat("Laba Bersih", rupiah(profit.net), "", "green", "Omzet - HPP - biaya")}
+      </div>
+      <div class="info-row"><span>Bagian kamu (50%)</span><strong>${rupiah(myShare)}</strong></div>
+      <div class="info-row"><span>Bagian nenek (50%)</span><strong>${rupiah(grandmaShare)}</strong></div>
+      <p class="hint">Perhitungan ini adalah estimasi 7 hari terakhir. Catatan pembagian tidak otomatis mengurangi saldo Cash atau QRIS.</p>
+      <button class="btn" id="settleSharing">Catat Pembagian Periode Ini</button>
+    `)}
+    ${panel("Riwayat Pembagian", "Periode yang sudah dicatat.", rows ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Periode</th><th>Laba Bersih</th><th>Bagian Kamu</th><th>Bagian Nenek</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    ` : `<div class="empty">Belum ada pembagian keuntungan yang dicatat.</div>`)}
+  `;
+}
+
+function settleSharing() {
+  const start = dateOffset(6);
+  const end = today();
+
+  const exists = db.profitShares.some(x => x.start === start && x.end === end);
+  if (exists) {
+    alert("Pembagian untuk periode ini sudah pernah dicatat.");
+    return;
+  }
+
+  const profit = periodProfit(start, end);
+
+  if (profit.net <= 0) {
+    alert("Belum ada laba bersih positif untuk dibagikan.");
+    return;
+  }
+
+  db.profitShares.push({
+    id: id(),
+    start,
+    end,
+    omzet: profit.omzet,
+    hpp: profit.hpp,
+    biaya: profit.biaya,
+    net: profit.net,
+    myShare: profit.net / 2,
+    grandmaShare: profit.net / 2,
+    createdAt: today()
+  });
+
+  save();
+  sharingPage();
+  alert("Pembagian keuntungan berhasil dicatat.");
 }
 
 function formObject(form) {
@@ -465,110 +816,176 @@ function formObject(form) {
 
 $("content").addEventListener("submit", event => {
   const form = event.target;
+  if (!form.matches("form")) return;
+
+  event.preventDefault();
   const data = formObject(form);
 
   if (form.id === "capitalForm") {
-    event.preventDefault();
     const amount = num(data.amount);
+    if (amount <= 0) return alert("Masukkan jumlah modal yang benar.");
+
     changeBalance(data.method, amount);
-    db.capital.push({ id:id(), date:data.date, note:data.note, amount, method:data.method });
-    save(); navigate("capital");
+    db.capital.push({
+      id: id(),
+      date: data.date,
+      note: data.note,
+      amount,
+      method: data.method
+    });
+
+    save();
+    navigate("capital");
   }
 
   if (form.id === "productForm") {
-    event.preventDefault();
     const packCount = num(data.quantity);
     const buyPrice = num(data.buyPrice);
-    const method = data.method;
+
+    if (packCount <= 0 || buyPrice < 0) {
+      return alert("Periksa jumlah dan harga pembelian.");
+    }
+
     let product;
+    let quantity;
+    let packContent;
 
     if (data.mode === "new") {
-      const packContent = Math.max(1, num(data.packContent));
-      const quantity = packCount * packContent;
-      if (!data.name.trim() || !data.unit.trim() || quantity <= 0) {
-        alert("Lengkapi nama barang, satuan, dan jumlah pembelian.");
-        return;
+      packContent = Math.max(1, num(data.packContent));
+      quantity = packCount * packContent;
+
+      if (!data.name.trim() || !data.unit.trim()) {
+        return alert("Lengkapi nama barang dan satuannya.");
       }
+
       product = {
-        id:id(), name:data.name.trim(), unit:data.unit.trim(),
-        packName:data.packName, packContent,
-        stock:quantity, cost:(packCount * buyPrice) / quantity,
-        sellPrice:num(data.sellPrice)
+        id: id(),
+        name: data.name.trim(),
+        unit: data.unit.trim(),
+        packName: data.packName,
+        packContent,
+        stock: quantity,
+        cost: (packCount * buyPrice) / quantity,
+        sellPrice: num(data.sellPrice)
       };
+
       db.products.push(product);
     } else {
       product = db.products.find(p => p.id === data.productId);
-      if (!product) { alert("Pilih barang terlebih dahulu."); return; }
-      const packContent = Math.max(1, num(product.packContent || 1));
-      const quantity = packCount * packContent;
+      if (!product) return alert("Pilih barang terlebih dahulu.");
+
+      packContent = Math.max(1, num(product.packContent || 1));
+      quantity = packCount * packContent;
+
       const oldValue = num(product.stock) * num(product.cost);
       const newStock = num(product.stock) + quantity;
-      product.cost = newStock > 0 ? (oldValue + packCount * buyPrice) / newStock : 0;
+
+      product.cost = newStock > 0
+        ? (oldValue + packCount * buyPrice) / newStock
+        : 0;
+
       product.stock = newStock;
     }
 
-    const packContent = data.mode === "new" ? Math.max(1,num(data.packContent)) : Math.max(1,num(product.packContent || 1));
+    const total = packCount * buyPrice;
+
     db.purchases.push({
-      id:id(), date:today(), productId:product.id,
-      quantity:packCount * packContent, total:packCount * buyPrice, method
+      id: id(),
+      date: today(),
+      productId: product.id,
+      quantity,
+      total,
+      method: data.method
     });
-    changeBalance(method, -(packCount * buyPrice));
-    save(); navigate("products");
+
+    changeBalance(data.method, -total);
+    save();
+    navigate("products");
   }
 
   if (form.id === "salesForm") {
-    event.preventDefault();
-    const quantity = num(data.quantity);
-    const price = num(data.price);
-    const total = quantity * price;
-    let product = null, name = "", unit = "", cogs = 0;
-    const registered = data.status === "registered";
+    const date = data.date;
+    const lines = [...form.querySelectorAll(".sale-line")];
 
-    if (registered) {
-      product = db.products.find(p => p.id === data.productId);
-      if (!product) { alert("Pilih barang terdaftar."); return; }
-      if (quantity > num(product.stock)) {
-        alert("Stok tidak mencukupi. Tersedia: " + product.stock + " " + product.unit);
-        return;
+    if (!lines.length) return alert("Tambahkan barang yang terjual.");
+
+    const newSales = [];
+
+    for (const line of lines) {
+      const productId = line.querySelector('[name="productId"]').value;
+      const quantity = num(line.querySelector('[name="quantity"]').value);
+      const price = num(line.querySelector('[name="price"]').value);
+      const method = line.querySelector('[name="method"]').value;
+
+      const product = db.products.find(p => p.id === productId);
+
+      if (!product) return alert("Pilih barang pada semua baris.");
+      if (quantity <= 0 || price < 0) {
+        return alert("Periksa jumlah dan harga penjualan.");
       }
-      name = product.name; unit = product.unit;
-      cogs = quantity * num(product.cost);
-      product.stock -= quantity;
-    } else {
-      name = data.unknownName.trim();
-      unit = data.unknownUnit.trim();
-      if (!name) { alert("Masukkan nama barang."); return; }
+
+      if (quantity > num(product.stock)) {
+        return alert(`Stok ${product.name} tidak mencukupi. Tersedia ${product.stock} ${product.unit}.`);
+      }
+
+      newSales.push({
+        id: id(),
+        date,
+        productId: product.id,
+        name: product.name,
+        unit: product.unit,
+        quantity,
+        price,
+        total: quantity * price,
+        cogs: quantity * num(product.cost),
+        method,
+        registered: true
+      });
     }
 
-    db.sales.push({
-      id:id(), date:data.date, productId:product?.id || null,
-      name, unit, quantity, price, total, cogs,
-      method:data.method, registered
+    newSales.forEach(sale => {
+      const product = db.products.find(p => p.id === sale.productId);
+      product.stock -= sale.quantity;
+      changeBalance(sale.method, sale.total);
+      db.sales.push(sale);
     });
-    changeBalance(data.method, total);
-    save(); navigate("sales");
+
+    save();
+    navigate("sales");
   }
 
   if (form.id === "checkForm") {
-    event.preventDefault();
     const check = {
-      date:data.date, cashActual:num(data.cashActual), bankActual:num(data.bankActual)
+      date: data.date,
+      cashActual: num(data.cashActual),
+      bankActual: num(data.bankActual)
     };
+
     const old = db.dailyChecks.find(x => x.date === data.date);
     if (old) Object.assign(old, check);
     else db.dailyChecks.push(check);
-    save(); navigate("sales");
+
+    save();
+    navigate("sales");
   }
 
   if (form.id === "expenseForm") {
-    event.preventDefault();
     const amount = num(data.amount);
+    if (amount <= 0) return alert("Masukkan jumlah pengeluaran.");
+
     db.expenses.push({
-      id:id(), date:data.date, note:data.note,
-      type:data.type, amount, method:data.method
+      id: id(),
+      date: data.date,
+      category: data.category,
+      note: data.note,
+      type: data.type,
+      amount,
+      method: data.method
     });
+
     changeBalance(data.method, -amount);
-    save(); navigate("expenses");
+    save();
+    navigate("expenses");
   }
 });
 
