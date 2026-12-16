@@ -718,3 +718,48 @@ tr:hover td {
   font-size: 15px;
   font-weight: 600;
 }
+
+/* NAVIGASI BAWAH - DESAIN AWAL */
+.bottom-nav {
+  position: fixed;
+  z-index: 30;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #ffffff;
+  border-top: 1px solid var(--border);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+
+.bottom-nav button {
+  appearance: none;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+  color: #8a9890;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 62px;
+  padding: 5px 0;
+}
+
+.bottom-nav button span {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.bottom-nav button small {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.bottom-nav button.active {
+  color: #087b49;
+}
