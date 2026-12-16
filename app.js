@@ -218,6 +218,7 @@ document.addEventListener("click", event => {
   if (settle) settleSharing();
 });
 
+
 function dashboardPage() {
   setTitle("Dashboard", "Ringkasan aktivitas dan keuangan toko.");
 
@@ -234,22 +235,29 @@ function dashboardPage() {
   const pending = getPendingItems();
 
   $("content").innerHTML = `
-    <div class="summary-grid">
+    <div class="summary-grid dashboard-summary-grid">
       ${stat("Omzet Hari Ini", rupiah(omzet), "↗", "green", "Penjualan hari ini")}
       ${stat("Total Omzet Keseluruhan", rupiah(totalOmzet()), "▤", "blue", "Sejak pembukuan dimulai")}
-      ${stat("Pengeluaran Hari Ini", rupiah(expense), "↘", "red", "Biaya operasional hari ini")}
+
+      <div class="expense-wide">
+        ${stat("Pengeluaran Hari Ini", rupiah(expense), "↘", "red", "Biaya operasional hari ini")}
+      </div>
     </div>
 
     ${panel("TOTAL UANG YANG TERSEDIA", "Gabungan uang tunai dan QRIS.", `
-      <div class="summary-grid">
-        ${stat("Total Cash + QRIS", rupiah(cash + bank), "", "green", "Total uang tersedia")}
-        ${stat("Cash", rupiah(cash), "", "orange", "Uang tunai")}
-        ${stat("QRIS", rupiah(bank), "", "blue", "Saldo QRIS")}
+      <div class="money-summary-grid">
+        <div class="money-total">
+          ${stat("TOTAL KESELURUHAN", rupiah(cash + bank), "", "green", "Total Cash + QRIS")}
+        </div>
+        <div class="money-subcards">
+          ${stat("Cash", rupiah(cash), "", "orange", "Uang tunai")}
+          ${stat("QRIS", rupiah(bank), "", "blue", "Saldo QRIS")}
+        </div>
       </div>
     `)}
 
     ${panel("Menu Cepat", "Akses menu utama toko.", `
-      <div class="quick-grid">
+      <div class="quick-grid dashboard-quick-grid">
         <button class="quick-button" data-page="sales"><span>▣</span><strong>Penjualan</strong></button>
         <button class="quick-button" data-page="products"><span>▦</span><strong>Barang & Stok</strong></button>
         <button class="quick-button" data-page="reports"><span>▤</span><strong>Laporan</strong></button>
@@ -271,6 +279,7 @@ function dashboardPage() {
     </div>
   `;
 }
+
 
 function productsPage() {
   setTitle("Barang & Stok", "Kelola barang baru dan penambahan persediaan.");
