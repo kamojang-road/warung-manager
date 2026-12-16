@@ -668,6 +668,7 @@ tr:hover td {
   }
 
 
+
 /* MENU BAWAH */
 .bottom-nav {
   position: fixed;
@@ -679,37 +680,24 @@ tr:hover td {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   background: white;
   border-top: 1px solid var(--border);
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
 }
 
 .bottom-nav button {
-  min-height: 54px;
+  min-height: 46px;
+  padding: 4px 0;
+  gap: 3px;
 }
 
 .bottom-nav button span {
-  font-size: 21px;
+  font-size: 19px;
 }
 
 .bottom-nav button small {
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 500;
 }
 
-  .bottom-nav button {
-    border: 0;
-    background: transparent;
-    color: #8b978f;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    padding: 4px 0;
-  }
-
-  .bottom-nav button.active {
-    color: var(--green);
-    font-weight: 800;
-  }
-}
 
 /* HP KECIL */
 @media (max-width: 380px) {
