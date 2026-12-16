@@ -1,95 +1,137 @@
+
 <!DOCTYPE html>
-
 <html lang="id">
-
 <head>
-
   <meta charset="UTF-8">
-
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <meta name="theme-color" content="#176b45">
-
-  <title>Manajemen Warung</title>
-
+  <meta name="theme-color" content="#087443">
+  <title>Warung Manager</title>
   <link rel="stylesheet" href="style.css">
-
 </head>
-
 <body>
 
-  <header class="header">
-
-    <h1>Warung Manager</h1>
-
-    <p>Catatan keuangan dan stok warung</p>
-
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">W</div>
+      <div>
+        <h1>WARUNG<span>MANAGER</span></h1>
+        <p>STORE MANAGEMENT SYSTEM</p>
+      </div>
+    </div>
+    <div class="store-status">
+      <span class="status-dot"></span>
+      Sistem Warung
+    </div>
   </header>
 
   <main class="container">
 
-    <section class="welcome">
-
-      <h2>Dashboard Warung</h2>
-
-      <p>Selamat datang di sistem pencatatan warung Anda.</p>
-
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">RINGKASAN TOKO</p>
+        <h2>Dashboard</h2>
+        <p class="subtitle">Pantau aktivitas dan keuangan warung Anda.</p>
+      </div>
+      <div class="date-label">WARUNG MANAGER</div>
     </section>
 
     <section class="summary">
 
-      <div class="card">
-
-        <span>Penjualan Hari Ini</span>
-
+      <div class="card sales-card">
+        <div class="card-top">
+          <span>Penjualan Hari Ini</span>
+          <div class="card-icon">↗</div>
+        </div>
         <strong id="todaySales">Rp0</strong>
-
+        <small>Total omzet penjualan</small>
       </div>
 
-      <div class="card">
-
-        <span>Pengeluaran Hari Ini</span>
-
+      <div class="card expense-card">
+        <div class="card-top">
+          <span>Pengeluaran Hari Ini</span>
+          <div class="card-icon">↘</div>
+        </div>
         <strong id="todayExpenses">Rp0</strong>
-
+        <small>Total pengeluaran tercatat</small>
       </div>
 
-      <div class="card">
-
-        <span>Jumlah Produk</span>
-
+      <div class="card product-card">
+        <div class="card-top">
+          <span>Jumlah Produk</span>
+          <div class="card-icon">▦</div>
+        </div>
         <strong id="productCount">0</strong>
-
+        <small>Produk dalam data warung</small>
       </div>
 
     </section>
 
-    <nav class="menu">
+    <section class="workspace">
 
-      <button onclick="showPage('sales')">Catat Penjualan</button>
+      <aside class="sidebar">
+        <p class="menu-heading">MENU UTAMA</p>
 
-      <button onclick="showPage('products')">Data Produk</button>
+        <nav class="menu">
+          <button onclick="showPage('sales')">
+            <span class="nav-icon">▣</span>
+            <span>Catat Penjualan</span>
+          </button>
 
-      <button onclick="showPage('purchases')">Pembelian Stok</button>
+          <button onclick="showPage('products')">
+            <span class="nav-icon">▦</span>
+            <span>Barang & Stok</span>
+          </button>
 
-      <button onclick="showPage('expenses')">Pengeluaran</button>
+          <button onclick="showPage('purchases')">
+            <span class="nav-icon">＋</span>
+            <span>Pembelian Stok</span>
+          </button>
 
-      <button onclick="showPage('reports')">Laporan</button>
+          <button onclick="showPage('expenses')">
+            <span class="nav-icon">↘</span>
+            <span>Pengeluaran</span>
+          </button>
 
-    </nav>
+          <button onclick="showPage('reports')">
+            <span class="nav-icon">▤</span>
+            <span>Laporan</span>
+          </button>
+        </nav>
 
-    <section id="content">
+        <div class="sidebar-note">
+          <div class="note-icon">✓</div>
+          <strong>Pencatatan Warung</strong>
+          <p>Kelola stok dan keuangan dalam satu tempat.</p>
+        </div>
+      </aside>
 
-      <h2>Ringkasan Warung</h2>
+      <section class="main-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">RUANG KERJA</p>
+            <h2>Aktivitas Warung</h2>
+          </div>
+          <span class="panel-tag">Dashboard</span>
+        </div>
 
-      <p>Pilih menu untuk mulai mencatat aktivitas warung.</p>
+        <div id="content">
+          <div class="empty-state">
+            <div class="empty-icon">▦</div>
+            <h2>Selamat Datang</h2>
+            <p>Pilih menu di samping untuk mulai mengelola warung.</p>
+          </div>
+        </div>
+      </section>
 
     </section>
+
+    <footer class="footer">
+      <span>WARUNG MANAGER</span>
+      <span>Sistem pencatatan dan pengelolaan warung</span>
+    </footer>
 
   </main>
 
   <script src="app.js"></script>
-
 </body>
-
 </html>
