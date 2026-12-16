@@ -991,3 +991,44 @@ $("content").addEventListener("submit", event => {
 
 updateHeader();
 navigate("dashboard");
+
+/* ===== GRID KARTU SEIMBANG ===== */
+
+@media (max-width: 700px) {
+  .summary-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-items: stretch !important;
+  }
+
+  /* Kotak terakhir pada jumlah ganjil berada di tengah */
+  .summary-grid > .stat-card:last-child:nth-child(odd):not(:first-child) {
+    grid-column: 1 / -1 !important;
+    width: calc(50% - 6px) !important;
+    justify-self: center !important;
+  }
+
+  /* Semua kotak memiliki ukuran yang konsisten */
+  .summary-grid > .stat-card {
+    box-sizing: border-box !important;
+    width: 100%;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Tata letak panel informasi */
+  .content-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
+  /* Menu cepat tetap seimbang */
+  .quick-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+}
+
