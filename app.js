@@ -25,6 +25,26 @@ try {
   ].forEach(k => {
     if (!Array.isArray(db[k])) db[k] = [];
   });
+
+  // Penyesuaian data produk lama tanpa menghapus riwayat.
+  db.products.forEach(p => {
+    p.stock = Number(p.stock || 0);
+    p.cost = Number(p.cost || 0);
+    p.sellPrice = Number(p.sellPrice || 0);
+    p.unit = p.unit || "pcs";
+    p.packName = p.packName || "kemasan";
+    p.packContent = Number(p.packContent || 1);
+
+    if (!Array.isArray(p.saleUnits) || !p.saleUnits.length) {
+      p.saleUnits = [
+        { name: p.unit, factor: 1 }
+      ];
+    }
+
+    if (!p.saleUnits.some(u => Number(u.factor) === 1)) {
+      p.saleUnits.unshift({ name: p.unit, factor: 1 });
+    }
+  });
 } catch {
   db = { ...emptyDB };
 }
@@ -33,7 +53,7 @@ let currentPage = "dashboard";
 
 const $ = id => document.getElementById(id);
 const num = v => Number(v || 0);
-const rupiah = v => "Rp" + num(v).toLocaleString("id-ID");
+const rupiah = v => "Rp" + Math.round(num(v)).toLocaleString("id-ID");
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const today = () => {
@@ -156,15 +176,25 @@ function productOptions() {
   `).join("");
 }
 
+function saleUnitOptions(product) {
+  if (!product) return `<option value="">Pilih satuan</option>`;
+
+  const units = product.saleUnits || [
+    { name: product.unit, factor: 1 }
+  ];
+
+  return units.map(u => `
+    <option value="${safe(u.name)}" data-factor="${num(u.factor)}">
+      ${safe(u.name)} (1 ${safe(u.name)} = ${num(u.factor)} ${safe(product.unit)})
+    </option>
+  `).join("");
+}
+
 function navigate(name) {
   currentPage = name;
 
-  const mainPages = ["dashboard", "sales", "products", "reports"];
-  const activePage = mainPages.includes(name) ? name :
-    (name === "more" ? "more" : "more");
-
   document.querySelectorAll("[data-page]").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === activePage);
+    button.classList.toggle("active", button.dataset.page === name);
   });
 
   const pages = {
@@ -203,21 +233,26 @@ document.addEventListener("click", event => {
 
   const register = event.target.closest("[data-register]");
   if (register) {
-    const name = register.dataset.register;
     navigate("products");
-
     const form = $("productForm");
     if (form) {
-      form.elements.name.value = name;
+      form.elements.name.value = register.dataset.register;
       form.elements.mode.value = "new";
       toggleProductMode();
     }
   }
 
-  const settle = event.target.closest("#settleSharing");
-  if (settle) settleSharing();
+  if (event.target.closest("#settleSharing")) {
+    settleSharing();
+  }
 });
 
+document.addEventListener("change", event => {
+  if (event.target.matches('[name="productId"]')) {
+    const row = event.target.closest(".sale-line");
+    if (row) updateSaleUnits(row);
+  }
+});
 
 function dashboardPage() {
   setTitle("Dashboard", "Ringkasan aktivitas dan keuangan toko.");
@@ -238,7 +273,6 @@ function dashboardPage() {
     <div class="summary-grid dashboard-summary-grid">
       ${stat("Omzet Hari Ini", rupiah(omzet), "↗", "green", "Penjualan hari ini")}
       ${stat("Total Omzet Keseluruhan", rupiah(totalOmzet()), "▤", "blue", "Sejak pembukuan dimulai")}
-
       <div class="expense-wide">
         ${stat("Pengeluaran Hari Ini", rupiah(expense), "↘", "red", "Biaya operasional hari ini")}
       </div>
@@ -280,9 +314,8 @@ function dashboardPage() {
   `;
 }
 
-
 function productsPage() {
-  setTitle("Barang & Stok", "Kelola barang baru dan penambahan persediaan.");
+  setTitle("Barang & Stok", "Atur satuan dasar dan konversi pembelian barang.");
 
   const rows = db.products.map(p => `
     <tr>
@@ -295,7 +328,7 @@ function productsPage() {
   `).join("");
 
   $("content").innerHTML = `
-    ${panel("Tambah Barang atau Stok", "Barang baru dan penambahan stok menggunakan satu menu.", `
+    ${panel("Tambah Barang atau Stok", "Tentukan satuan dasar dan faktor konversi pembelian.", `
       <form id="productForm" class="form-card">
         <div class="form-grid">
           ${selectField("Tindakan", "mode", `
@@ -310,31 +343,39 @@ function productsPage() {
 
           <div id="newFields" class="field full">
             <div class="form-grid">
-              ${field("Nama barang", "name", "text", "", "required")}
-              ${field("Satuan terkecil", "unit", "text", "", "required placeholder='bungkus, batang, butir'")}
-              ${field("Isi per kemasan pembelian", "packContent", "number", "1", "min='1' required")}
-              ${field("Nama kemasan", "packName", "text", "", "placeholder='dus, pak, krat'")}
-              ${field("Harga jual per satuan", "sellPrice", "number", "0", "min='0'")}
+              ${field("Nama barang", "name", "text", "", "required placeholder='Contoh: Beras'")}
+              ${field("Satuan dasar stok", "unit", "text", "", "required placeholder='liter, kg, pcs, bungkus'")}
+              ${field("Satuan jual", "saleUnit", "text", "", "required placeholder='liter, 1/4 kg, butir'")}
+              ${field("Konversi satuan jual ke satuan dasar", "saleFactor", "number", "1", "min='0.000001' step='any' required")}
+              ${field("Harga jual per satuan jual", "sellPrice", "number", "0", "min='0'")}
             </div>
           </div>
 
-          ${field("Jumlah kemasan dibeli", "quantity", "number", "", "min='0.01' step='any' required")}
-          ${field("Harga beli per kemasan", "buyPrice", "number", "", "min='0' required")}
+          ${field("Nama satuan pembelian", "purchaseUnit", "text", "kemasan", "required placeholder='karung, dus, pak'")}
+          ${field("Isi satuan pembelian ke satuan dasar", "purchaseFactor", "number", "1", "min='0.000001' step='any' required")}
+          ${field("Jumlah satuan dibeli", "quantity", "number", "", "min='0.01' step='any' required")}
+          ${field("Harga beli per satuan pembelian", "buyPrice", "number", "", "min='0' required")}
+
           ${selectField("Pembayaran", "method", `
             <option value="cash">Cash</option>
             <option value="bank">QRIS</option>
           `)}
         </div>
 
-        <p class="hint">Contoh: 1 dus berisi 40 bungkus. Masukkan jumlah kemasan 1 dan isi per kemasan 40.</p>
+        <p class="hint">
+          Contoh: beli 1 karung beras. Setelah diukur ternyata menjadi 31 liter.
+          Satuan dasar = liter, satuan pembelian = karung, isi = 31.
+          Jadi stok bertambah 31 liter.
+        </p>
+
         <div class="btn-row"><button class="btn">Simpan Barang / Stok</button></div>
       </form>
     `)}
 
-    ${panel("Data Barang", "Daftar persediaan yang sudah terdaftar.", rows ? `
+    ${panel("Data Barang", "Stok dihitung dalam satuan dasar.", rows ? `
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Barang</th><th>Stok</th><th>Modal / Unit</th><th>Harga Jual</th><th>Kemasan</th></tr></thead>
+          <thead><tr><th>Barang</th><th>Stok</th><th>Modal / Unit Dasar</th><th>Harga Jual</th><th>Kemasan Lama</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -352,6 +393,14 @@ function toggleProductMode() {
   const isNew = form.elements.mode.value === "new";
   $("existingField").style.display = isNew ? "none" : "flex";
   $("newFields").style.display = isNew ? "block" : "none";
+
+  if (!isNew) {
+    const product = db.products.find(p => p.id === form.elements.productId.value);
+    if (product) {
+      form.elements.purchaseUnit.value = product.packName || "kemasan";
+      form.elements.purchaseFactor.value = product.packContent || 1;
+    }
+  }
 }
 
 function addSaleRow() {
@@ -360,13 +409,15 @@ function addSaleRow() {
 
   const row = document.createElement("div");
   row.className = "sale-line panel";
+
   row.innerHTML = `
     <div class="form-grid">
       ${selectField("Barang", "productId", `
         <option value="">Pilih barang</option>${productOptions()}
       `)}
+      ${selectField("Satuan penjualan", "saleUnit", `<option value="">Pilih barang dahulu</option>`)}
       ${field("Jumlah terjual", "quantity", "number", "", "min='0.01' step='any' required")}
-      ${field("Harga jual per satuan", "price", "", "", "min='0' required")}
+      ${field("Harga jual per satuan", "price", "number", "", "min='0' required")}
       ${selectField("Pembayaran", "method", `
         <option value="cash">Cash</option>
         <option value="bank">QRIS</option>
@@ -376,6 +427,20 @@ function addSaleRow() {
   `;
 
   container.appendChild(row);
+}
+
+function updateSaleUnits(row) {
+  const productId = row.querySelector('[name="productId"]').value;
+  const product = db.products.find(p => p.id === productId);
+  const select = row.querySelector('[name="saleUnit"]');
+
+  if (!select) return;
+
+  select.innerHTML = saleUnitOptions(product);
+
+  if (product) {
+    row.querySelector('[name="price"]').value = num(product.sellPrice);
+  }
 }
 
 function salesPage() {
@@ -394,6 +459,7 @@ function salesPage() {
               ${selectField("Barang", "productId", `
                 <option value="">Pilih barang</option>${productOptions()}
               `)}
+              ${selectField("Satuan penjualan", "saleUnit", `<option value="">Pilih barang dahulu</option>`)}
               ${field("Jumlah terjual", "quantity", "number", "", "min='0.01' step='any' required")}
               ${field("Harga jual per satuan", "price", "number", "", "min='0' required")}
               ${selectField("Pembayaran", "method", `
@@ -451,8 +517,6 @@ function dailySalesTable(date) {
   const bank = rows.filter(x => x.method === "bank")
     .reduce((s, x) => s + num(x.total), 0);
 
-  const total = cash + bank;
-
   return `
     <div class="table-wrap">
       <table>
@@ -471,7 +535,7 @@ function dailySalesTable(date) {
     </div>
     <div class="info-row"><span>Penerimaan Cash</span><strong>${rupiah(cash)}</strong></div>
     <div class="info-row"><span>Penerimaan QRIS</span><strong>${rupiah(bank)}</strong></div>
-    <div class="info-row"><span>Total Omzet</span><strong class="positive">${rupiah(total)}</strong></div>
+    <div class="info-row"><span>Total Omzet</span><strong class="positive">${rupiah(cash + bank)}</strong></div>
   `;
 }
 
@@ -488,12 +552,9 @@ function checkResult(date) {
   const bank = rows.filter(x => x.method === "bank")
     .reduce((s, x) => s + num(x.total), 0);
 
-  const cashDiff = num(check.cashActual) - cash;
-  const bankDiff = num(check.bankActual) - bank;
-
   return `
-    <div class="info-row"><span>Selisih Cash</span><strong>${rupiah(cashDiff)}</strong></div>
-    <div class="info-row"><span>Selisih QRIS</span><strong>${rupiah(bankDiff)}</strong></div>
+    <div class="info-row"><span>Selisih Cash</span><strong>${rupiah(num(check.cashActual) - cash)}</strong></div>
+    <div class="info-row"><span>Selisih QRIS</span><strong>${rupiah(num(check.bankActual) - bank)}</strong></div>
   `;
 }
 
@@ -504,12 +565,7 @@ function getPendingItems() {
     const key = x.name.trim().toLowerCase();
 
     if (!map[key]) {
-      map[key] = {
-        name: x.name,
-        unit: x.unit || "",
-        quantity: 0,
-        total: 0
-      };
+      map[key] = { name: x.name, unit: x.unit || "", quantity: 0, total: 0 };
     }
 
     map[key].quantity += num(x.quantity);
@@ -543,8 +599,9 @@ function purchasesPage() {
 
     return `
       <tr>
-        <td>${safe(x.date)}</td>
+        <td>${dateText(x.date)}</td>
         <td>${safe(p?.name || "Barang")}</td>
+        <td>${num(x.purchaseQuantity ?? x.quantity)} ${safe(x.purchaseUnit || p?.unit || "")}</td>
         <td>${num(x.quantity)} ${safe(p?.unit || "")}</td>
         <td>${rupiah(x.total)}</td>
         <td>${x.method === "cash" ? "Cash" : "QRIS"}</td>
@@ -552,14 +609,14 @@ function purchasesPage() {
   }).join("");
 
   $("content").innerHTML = `
-    ${panel("Pembelian Barang", "Tambah barang baru atau stok melalui menu Barang & Stok.", `
-      <p>Catat pembelian melalui menu persediaan agar jumlah stok dan modal barang ikut diperbarui.</p>
+    ${panel("Pembelian Barang", "Catat pembelian melalui menu Barang & Stok.", `
+      <p>Setiap pembelian menambah stok dan memperbarui rata-rata modal per satuan dasar.</p>
       <button class="btn" data-page="products">Buka Barang & Stok</button>
     `)}
-    ${panel("Riwayat Pembelian", "Daftar pembelian yang pernah dicatat.", rows ? `
+    ${panel("Riwayat Pembelian", "Jumlah pembelian asli dan hasil konversinya.", rows ? `
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Total Beli</th><th>Metode</th></tr></thead>
+          <thead><tr><th>Tanggal</th><th>Barang</th><th>Dibeli</th><th>Stok Dasar</th><th>Total Beli</th><th>Metode</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -600,7 +657,7 @@ function capitalPage() {
 
   const rows = db.capital.slice().reverse().map(x => `
     <tr>
-      <td>${safe(x.date)}</td>
+      <td>${dateText(x.date)}</td>
       <td>${safe(x.note || "Modal")}</td>
       <td>${rupiah(x.amount)}</td>
       <td>${x.method === "cash" ? "Cash" : "QRIS"}</td>
@@ -610,7 +667,7 @@ function capitalPage() {
   $("content").innerHTML = `
     ${panel("Saldo Saat Ini", "Posisi uang yang tercatat.", `
       <div class="summary-grid">
-        ${stat("TOTAL UANG YANG TERSEDIA", rupiah(num(db.cash) + num(db.bank)), "", "green", "Cash + QRIS")}
+        ${stat("TOTAL KESELURUHAN", rupiah(num(db.cash) + num(db.bank)), "", "green", "Cash + QRIS")}
         ${stat("Cash", rupiah(db.cash), "", "orange", "Uang tunai")}
         ${stat("QRIS", rupiah(db.bank), "", "blue", "Saldo digital")}
       </div>
@@ -619,7 +676,7 @@ function capitalPage() {
       <form id="capitalForm" class="form-card">
         <div class="form-grid">
           ${field("Tanggal", "date", "date", today(), "required")}
-          ${field("Keterangan", "note", "text", "", "placeholder='Modal awal warung'")}
+          ${field("Keterangan", "note", "text", "", "placeholder='Modal awal toko'")}
           ${field("Jumlah modal", "amount", "number", "", "min='1' required")}
           ${selectField("Masuk ke", "method", `
             <option value="cash">Cash</option>
@@ -643,7 +700,7 @@ function expensesPage() {
 
   const rows = db.expenses.slice().reverse().map(x => `
     <tr>
-      <td>${safe(x.date)}</td>
+      <td>${dateText(x.date)}</td>
       <td>${safe(x.category || x.note || "-")}</td>
       <td>${safe(x.type)}</td>
       <td>${rupiah(x.amount)}</td>
@@ -664,7 +721,7 @@ function expensesPage() {
           `)}
           ${field("Keterangan", "note", "text", "", "placeholder='Keterangan tambahan'")}
           ${selectField("Jenis", "type", `
-            <option value="Operasional">Operasional warung</option>
+            <option value="Operasional">Operasional toko</option>
             <option value="Prive">Pengambilan pribadi</option>
           `)}
           ${field("Jumlah", "amount", "number", "", "min='1' required")}
@@ -713,7 +770,7 @@ function reportsPage() {
       <div class="info-row"><span>Saldo QRIS</span><strong>${rupiah(db.bank)}</strong></div>
       <div class="info-row"><span>Total uang tersedia</span><strong>${rupiah(num(db.cash) + num(db.bank))}</strong></div>
       <div class="info-row"><span>Nilai stok saat ini</span><strong>${rupiah(stockValue())}</strong></div>
-      <p class="hint">Laba bersih dihitung dari omzet dikurangi HPP dan biaya operasional. Prive tidak mengurangi laba. HPP barang belum terdaftar belum dapat dihitung.</p>
+      <p class="hint">Laba bersih = omzet - HPP barang terjual - biaya operasional. Prive tidak mengurangi laba.</p>
       <button class="btn" data-page="sharing">Lihat Pembagian Keuntungan</button>
     `)}
   `;
@@ -753,7 +810,7 @@ function sharingPage() {
 
   const rows = db.profitShares.slice().reverse().map(x => `
     <tr>
-      <td>${safe(x.start)} s/d ${safe(x.end)}</td>
+      <td>${dateText(x.start)} s/d ${dateText(x.end)}</td>
       <td>${rupiah(x.net)}</td>
       <td>${rupiah(x.myShare)}</td>
       <td>${rupiah(x.grandmaShare)}</td>
@@ -770,7 +827,7 @@ function sharingPage() {
       </div>
       <div class="info-row"><span>Bagian kamu (50%)</span><strong>${rupiah(myShare)}</strong></div>
       <div class="info-row"><span>Bagian nenek (50%)</span><strong>${rupiah(grandmaShare)}</strong></div>
-      <p class="hint">Perhitungan ini adalah estimasi 7 hari terakhir. Catatan pembagian tidak otomatis mengurangi saldo Cash atau QRIS.</p>
+      <p class="hint">Catatan pembagian tidak otomatis mengurangi saldo Cash atau QRIS.</p>
       <button class="btn" id="settleSharing">Catat Pembagian Periode Ini</button>
     `)}
     ${panel("Riwayat Pembagian", "Periode yang sudah dicatat.", rows ? `
@@ -835,6 +892,7 @@ $("content").addEventListener("submit", event => {
     if (amount <= 0) return alert("Masukkan jumlah modal yang benar.");
 
     changeBalance(data.method, amount);
+
     db.capital.push({
       id: id(),
       date: data.date,
@@ -845,55 +903,76 @@ $("content").addEventListener("submit", event => {
 
     save();
     navigate("capital");
+    return;
   }
 
   if (form.id === "productForm") {
     const packCount = num(data.quantity);
     const buyPrice = num(data.buyPrice);
+    const factor = num(data.purchaseFactor);
 
-    if (packCount <= 0 || buyPrice < 0) {
-      return alert("Periksa jumlah dan harga pembelian.");
+    if (packCount <= 0 || buyPrice < 0 || factor <= 0) {
+      return alert("Periksa jumlah, harga, dan konversi pembelian.");
+    }
+
+    if (!data.purchaseUnit.trim()) {
+      return alert("Masukkan nama satuan pembelian.");
     }
 
     let product;
-    let quantity;
-    let packContent;
+    let baseQuantity;
 
     if (data.mode === "new") {
-      packContent = Math.max(1, num(data.packContent));
-      quantity = packCount * packContent;
+      const saleFactor = num(data.saleFactor);
 
-      if (!data.name.trim() || !data.unit.trim()) {
-        return alert("Lengkapi nama barang dan satuannya.");
+      if (!data.name.trim() || !data.unit.trim() ||
+          !data.saleUnit.trim() || saleFactor <= 0) {
+        return alert("Lengkapi nama barang dan satuan dengan benar.");
       }
+
+      baseQuantity = packCount * factor;
 
       product = {
         id: id(),
         name: data.name.trim(),
         unit: data.unit.trim(),
-        packName: data.packName,
-        packContent,
-        stock: quantity,
-        cost: (packCount * buyPrice) / quantity,
-        sellPrice: num(data.sellPrice)
+        packName: data.purchaseUnit.trim(),
+        packContent: factor,
+        stock: baseQuantity,
+        cost: baseQuantity > 0 ? (packCount * buyPrice) / baseQuantity : 0,
+        sellPrice: num(data.sellPrice),
+        saleUnits: [
+          { name: data.unit.trim(), factor: 1 },
+          {
+            name: data.saleUnit.trim(),
+            factor: saleFactor
+          }
+        ]
       };
+
+      // Jika satuan jual sama dengan satuan dasar, tidak perlu duplikat.
+      product.saleUnits = product.saleUnits.filter((u, i, arr) =>
+        arr.findIndex(v => v.name.toLowerCase() === u.name.toLowerCase()) === i
+      );
 
       db.products.push(product);
     } else {
       product = db.products.find(p => p.id === data.productId);
       if (!product) return alert("Pilih barang terlebih dahulu.");
 
-      packContent = Math.max(1, num(product.packContent || 1));
-      quantity = packCount * packContent;
+      baseQuantity = packCount * factor;
 
       const oldValue = num(product.stock) * num(product.cost);
-      const newStock = num(product.stock) + quantity;
+      const newStock = num(product.stock) + baseQuantity;
+      const purchaseTotal = packCount * buyPrice;
 
       product.cost = newStock > 0
-        ? (oldValue + packCount * buyPrice) / newStock
+        ? (oldValue + purchaseTotal) / newStock
         : 0;
 
       product.stock = newStock;
+      product.packName = data.purchaseUnit.trim();
+      product.packContent = factor;
     }
 
     const total = packCount * buyPrice;
@@ -902,7 +981,10 @@ $("content").addEventListener("submit", event => {
       id: id(),
       date: today(),
       productId: product.id,
-      quantity,
+      purchaseQuantity: packCount,
+      purchaseUnit: data.purchaseUnit.trim(),
+      conversionFactor: factor,
+      quantity: baseQuantity,
       total,
       method: data.method
     });
@@ -910,6 +992,7 @@ $("content").addEventListener("submit", event => {
     changeBalance(data.method, -total);
     save();
     navigate("products");
+    return;
   }
 
   if (form.id === "salesForm") {
@@ -919,48 +1002,77 @@ $("content").addEventListener("submit", event => {
     if (!lines.length) return alert("Tambahkan barang yang terjual.");
 
     const newSales = [];
+    const requiredStock = {};
 
     for (const line of lines) {
       const productId = line.querySelector('[name="productId"]').value;
+      const unitSelect = line.querySelector('[name="saleUnit"]');
+      const unitName = unitSelect.value;
+      const selectedOption = unitSelect.selectedOptions[0];
+
+      const factor = num(selectedOption?.dataset.factor);
       const quantity = num(line.querySelector('[name="quantity"]').value);
       const price = num(line.querySelector('[name="price"]').value);
       const method = line.querySelector('[name="method"]').value;
 
       const product = db.products.find(p => p.id === productId);
 
-      if (!product) return alert("Pilih barang pada semua baris.");
+      if (!product || !unitName || factor <= 0) {
+        return alert("Pilih barang dan satuan penjualan pada semua baris.");
+      }
+
       if (quantity <= 0 || price < 0) {
         return alert("Periksa jumlah dan harga penjualan.");
       }
 
-      if (quantity > num(product.stock)) {
-        return alert(`Stok ${product.name} tidak mencukupi. Tersedia ${product.stock} ${product.unit}.`);
-      }
+      const baseQuantity = quantity * factor;
+      requiredStock[product.id] = num(requiredStock[product.id]) + baseQuantity;
 
       newSales.push({
         id: id(),
         date,
         productId: product.id,
         name: product.name,
-        unit: product.unit,
+        unit: unitName,
+        baseUnit: product.unit,
+        conversionFactor: factor,
         quantity,
+        baseQuantity,
         price,
         total: quantity * price,
-        cogs: quantity * num(product.cost),
+        cogs: baseQuantity * num(product.cost),
         method,
         registered: true
       });
     }
 
+    for (const productId in requiredStock) {
+      const product = db.products.find(p => p.id === productId);
+
+      if (requiredStock[productId] > num(product.stock)) {
+        return alert(
+          `Stok ${product.name} tidak mencukupi. ` +
+          `Tersedia ${product.stock} ${product.unit}.`
+        );
+      }
+    }
+
     newSales.forEach(sale => {
       const product = db.products.find(p => p.id === sale.productId);
-      product.stock -= sale.quantity;
-      changeBalance(sale.method, sale.total);
+
+      product.stock -= sale.baseQuantity;
+
+      // Penjualan bertanggal lampau tidak mengubah saldo hari ini.
+      if (date === today()) {
+        changeBalance(sale.method, sale.total);
+      }
+
       db.sales.push(sale);
     });
 
     save();
     navigate("sales");
+    return;
   }
 
   if (form.id === "checkForm") {
@@ -976,6 +1088,7 @@ $("content").addEventListener("submit", event => {
 
     save();
     navigate("sales");
+    return;
   }
 
   if (form.id === "expenseForm") {
@@ -992,7 +1105,11 @@ $("content").addEventListener("submit", event => {
       method: data.method
     });
 
-    changeBalance(data.method, -amount);
+    // Pengeluaran historis tidak mengubah saldo hari ini.
+    if (data.date === today()) {
+      changeBalance(data.method, -amount);
+    }
+
     save();
     navigate("expenses");
   }
@@ -1000,5 +1117,3 @@ $("content").addEventListener("submit", event => {
 
 updateHeader();
 navigate("dashboard");
-
-
