@@ -494,10 +494,11 @@ tr:hover td {
   display: none;
 }
 
+
 /* TABLET */
-@media(max-width:1000px) {
+@media (max-width: 1000px) {
   .summary-grid {
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .main-area {
@@ -506,14 +507,10 @@ tr:hover td {
 }
 
 /* HP */
-@media(max-width:700px) {
+@media (max-width: 700px) {
   .topbar {
     height: 58px;
     padding: 0 17px;
-  }
-
-  .topbar h1 {
-    font-size: 20px;
   }
 
   .sidebar {
@@ -536,90 +533,46 @@ tr:hover td {
     margin-bottom: 17px;
   }
 
-  .mobile-heading h2 {
-    font-size: 21px;
-    margin: 3px 0 0;
-  }
-
-  /* KARTU: DUA KOLOM SEIMBANG */
   .summary-grid {
     display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 11px;
-    align-items: stretch;
+    margin-bottom: 15px;
   }
 
-  .stat-card {
+  .summary-grid > .stat-card {
     width: 100%;
     min-width: 0;
-    min-height: 125px;
-    padding: 14px;
-    border-radius: 14px;
     margin: 0;
   }
 
-  .stat-top {
-    font-size: 10px;
-    gap: 5px;
-  }
-
-  .stat-icon {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    font-size: 15px;
-  }
-
-  .stat-card strong {
-    font-size: 18px;
-    line-height: 1.35;
-    margin-top: 12px;
-  }
-
-  .stat-card small {
-    font-size: 10px;
-  }
-
-  /* KARTU GANJIL: KARTU TERAKHIR DI TENGAH */
   .summary-grid > .stat-card:last-child:nth-child(odd):not(:first-child) {
     grid-column: 1 / -1;
     width: calc(50% - 5.5px);
     justify-self: center;
   }
 
+  .stat-card {
+    min-height: 125px;
+    padding: 14px;
+  }
+
+  .stat-card strong {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
   .panel {
     padding: 16px;
-    border-radius: 14px;
     margin-bottom: 15px;
   }
 
-  .panel-heading h3 {
-    font-size: 16px;
-  }
-
   .quick-grid {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    gap: 10px;
-  }
-
-  .quick-button {
-    min-height: 88px;
-    padding: 12px 7px;
-  }
-
-  .quick-button span {
-    width: 37px;
-    height: 37px;
-  }
-
-  .quick-button strong {
-    font-size: 10px;
-    text-align: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .content-grid {
     grid-template-columns: 1fr;
-    gap: 14px;
   }
 
   .form-grid {
@@ -630,11 +583,6 @@ tr:hover td {
     grid-column: auto;
   }
 
-  .footer {
-    flex-direction: column;
-  }
-
-  /* NAVIGASI BAWAH */
   .bottom-nav {
     position: fixed;
     z-index: 30;
@@ -642,11 +590,10 @@ tr:hover td {
     left: 0;
     right: 0;
     display: grid;
-    grid-template-columns: repeat(5,minmax(0,1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     background: white;
     border-top: 1px solid var(--border);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-    box-shadow: 0 -4px 15px rgba(0,0,0,.05);
   }
 
   .bottom-nav button {
@@ -660,15 +607,6 @@ tr:hover td {
     padding: 4px 0;
   }
 
-  .bottom-nav button span {
-    font-size: 20px;
-    line-height: 22px;
-  }
-
-  .bottom-nav button small {
-    font-size: 10px;
-  }
-
   .bottom-nav button.active {
     color: var(--green);
     font-weight: 800;
@@ -676,23 +614,19 @@ tr:hover td {
 }
 
 /* HP KECIL */
-@media(max-width:380px) {
+@media (max-width: 380px) {
   .main-area {
     padding-left: 11px;
     padding-right: 11px;
   }
 
   .summary-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .summary-grid > .stat-card:last-child:nth-child(odd):not(:first-child) {
-    grid-column: auto;
-    width: 100%;
-    justify-self: stretch;
-  }
-
-  .stat-card {
-    min-height: 110px;
+    grid-column: 1 / -1;
+    width: calc(50% - 5.5px);
+    justify-self: center;
   }
 }
