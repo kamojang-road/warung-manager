@@ -709,3 +709,24 @@ tr:hover td {
     font-size: 10px;
   }
 }
+
+/* Navigasi bawah - ukuran lebih besar */
+.bottom-nav {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px 8px;
+  min-height: 82px;
+}
+
+.bottom-nav button {
+  min-height: 68px;
+  gap: 7px;
+}
+
+.bottom-nav button span {
+  font-size: 25px;
+}
+
+.bottom-nav button strong {
+  font-size: 15px;
+  font-weight: 600;
+}
