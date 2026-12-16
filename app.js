@@ -575,11 +575,12 @@ function getPendingItems() {
   return Object.values(map);
 }
 
+
 function morePage() {
   setTitle("Lainnya", "Fitur tambahan pengelolaan toko.");
 
   $("content").innerHTML = `
-    ${panel("Menu Tambahan", "Fitur yang tidak ditampilkan di menu utama.", `
+    ${panel("Menu Tambahan", "Fitur pengelolaan toko.", `
       <div class="quick-grid">
         <button class="quick-button" data-page="purchases"><span>＋</span><strong>Pembelian Stok</strong></button>
         <button class="quick-button" data-page="pending"><span>▦</span><strong>Barang Belum Terdaftar</strong></button>
@@ -587,6 +588,20 @@ function morePage() {
         <button class="quick-button" data-page="expenses"><span>↘</span><strong>Pengeluaran</strong></button>
         <button class="quick-button" data-page="sharing"><span>◈</span><strong>Pembagian Keuntungan</strong></button>
       </div>
+    `)}
+
+    ${panel("Pengaturan Data", "Cadangkan atau reset pembukuan toko.", `
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" id="backupData">
+          Unduh Backup Data
+        </button>
+        <button type="button" class="btn btn-danger" id="resetData">
+          Reset Semua Data
+        </button>
+      </div>
+      <p class="muted">
+        Selalu unduh backup sebelum melakukan reset.
+      </p>
     `)}
   `;
 }
@@ -1117,3 +1132,57 @@ $("content").addEventListener("submit", event => {
 
 updateHeader();
 navigate("dashboard");
+
+document.addEventListener("click", function(e) {
+  if (e.target.closest("#backupData")) {
+    const backup = JSON.stringify(db, null, 2);
+    const blob = new Blob([backup], {
+      type: "application/json"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "backup-pembukuan-toko.json";
+    link.click();
+
+    URL.revokeObjectURL(url);
+    alert("Backup data berhasil dibuat.");
+  }
+
+  if (e.target.closest("#resetData")) {
+    const confirmation = prompt(
+      "PERINGATAN! Semua data pembukuan akan dihapus.\n\nKetik RESET untuk melanjutkan:"
+    );
+
+    if (confirmation !== "RESET") {
+      alert("Reset dibatalkan. Data tetap aman.");
+      return;
+    }
+
+    const secondConfirmation = confirm(
+      "Apakah Anda yakin sudah menyimpan backup dan ingin menghapus seluruh data?"
+    );
+
+    if (!secondConfirmation) return;
+
+    db = {
+      products: [],
+      sales: [],
+      purchases: [],
+      expenses: [],
+      capital: [],
+      dailyChecks: [],
+      profitShares: [],
+      cash: 0,
+      bank: 0
+    };
+
+    save();
+
+    alert("Semua data pembukuan berhasil direset.");
+
+    navigate("dashboard");
+  }
+});
