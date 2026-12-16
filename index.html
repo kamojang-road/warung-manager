@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+
+<html lang="id">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color" content="#176b45">
+
+  <title>Manajemen Warung</title>
+
+  <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+  <header class="header">
+
+    <h1>Warung Manager</h1>
+
+    <p>Catatan keuangan dan stok warung</p>
+
+  </header>
+
+  <main class="container">
+
+    <section class="welcome">
+
+      <h2>Dashboard Warung</h2>
+
+      <p>Selamat datang di sistem pencatatan warung Anda.</p>
+
+    </section>
+
+    <section class="summary">
+
+      <div class="card">
+
+        <span>Penjualan Hari Ini</span>
+
+        <strong id="todaySales">Rp0</strong>
+
+      </div>
+
+      <div class="card">
+
+        <span>Pengeluaran Hari Ini</span>
+
+        <strong id="todayExpenses">Rp0</strong>
+
+      </div>
+
+      <div class="card">
+
+        <span>Jumlah Produk</span>
+
+        <strong id="productCount">0</strong>
+
+      </div>
+
+    </section>
+
+    <nav class="menu">
+
+      <button onclick="showPage('sales')">Catat Penjualan</button>
+
+      <button onclick="showPage('products')">Data Produk</button>
+
+      <button onclick="showPage('purchases')">Pembelian Stok</button>
+
+      <button onclick="showPage('expenses')">Pengeluaran</button>
+
+      <button onclick="showPage('reports')">Laporan</button>
+
+    </nav>
+
+    <section id="content">
+
+      <h2>Ringkasan Warung</h2>
+
+      <p>Pilih menu untuk mulai mencatat aktivitas warung.</p>
+
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+
+</body>
+
+</html>
