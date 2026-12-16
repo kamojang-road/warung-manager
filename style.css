@@ -669,6 +669,7 @@ tr:hover td {
 
 
 
+
 /* MENU BAWAH */
 .bottom-nav {
   position: fixed;
@@ -680,23 +681,9 @@ tr:hover td {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   background: white;
   border-top: 1px solid var(--border);
-  padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 }
 
-.bottom-nav button {
-  min-height: 46px;
-  padding: 4px 0;
-  gap: 3px;
-}
-
-.bottom-nav button span {
-  font-size: 19px;
-}
-
-.bottom-nav button small {
-  font-size: 11px;
-  font-weight: 500;
-}
 
 
 /* HP KECIL */
