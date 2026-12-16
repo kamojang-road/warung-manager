@@ -494,9 +494,8 @@ tr:hover td {
   display: none;
 }
 
-
 /* TABLET */
-@media (max-width: 1000px) {
+@media (max-width: 1000px) and (min-width: 701px) {
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -506,8 +505,39 @@ tr:hover td {
   }
 }
 
+/* LAPTOP: DASHBOARD */
+@media (min-width: 701px) {
+
+  .dashboard-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-summary-grid .expense-wide {
+    display: contents;
+  }
+
+  .money-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+  }
+
+  .money-summary-grid .money-total {
+    grid-column: auto;
+  }
+
+  .money-summary-grid .money-subcards {
+    display: contents;
+  }
+
+  .dashboard-quick-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* HP */
 @media (max-width: 700px) {
+
   .topbar {
     height: 58px;
     padding: 0 17px;
@@ -583,6 +613,61 @@ tr:hover td {
     grid-column: auto;
   }
 
+  /* RINGKASAN HP */
+  .dashboard-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .dashboard-summary-grid .expense-wide {
+    display: block;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .dashboard-summary-grid .expense-wide .stat-card {
+    width: 100%;
+    min-height: 105px;
+  }
+
+  /* TOTAL KESELURUHAN, CASH, QRIS */
+  .money-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .money-total {
+    display: block;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .money-total .stat-card {
+    width: 100%;
+    min-height: 105px;
+  }
+
+  .money-subcards {
+    display: contents;
+  }
+
+  /* MENU CEPAT TIGA KOLOM */
+  .dashboard-quick-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+
+  .dashboard-quick-grid .quick-button {
+    min-width: 0;
+    padding: 12px 5px;
+  }
+
+  .dashboard-quick-grid .quick-button strong {
+    font-size: 11px;
+  }
+
+  /* MENU BAWAH */
   .bottom-nav {
     position: fixed;
     z-index: 30;
@@ -620,71 +705,7 @@ tr:hover td {
     padding-right: 11px;
   }
 
-  .summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .summary-grid > .stat-card:last-child:nth-child(odd):not(:first-child) {
-    grid-column: 1 / -1;
-    width: calc(50% - 5.5px);
-    justify-self: center;
-  }
-}
-
-/* DASHBOARD HP */
-@media (max-width: 700px) {
-
-  /* Ringkasan: pengeluaran menjadi satu baris penuh */
-  .dashboard-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-
-  .dashboard-summary-grid .expense-wide {
-    display: block;
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-
-  .dashboard-summary-grid .expense-wide .stat-card {
-    width: 100%;
-    min-height: 105px;
-  }
-
-  /* Total keseluruhan di atas Cash dan QRIS */
-  .money-summary-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 11px;
-  }
-
-  .money-total {
-    display: block;
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-
-  .money-total .stat-card {
-    width: 100%;
-    min-height: 105px;
-  }
-
-  .money-subcards {
-    display: contents;
-  }
-
-  /* Menu cepat tiga tombol satu baris */
-  .dashboard-quick-grid {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 8px;
-  }
-
-  .dashboard-quick-grid .quick-button {
-    min-width: 0;
-    padding: 12px 5px;
-  }
-
   .dashboard-quick-grid .quick-button strong {
-    font-size: 11px;
+    font-size: 10px;
   }
 }
