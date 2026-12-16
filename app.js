@@ -992,9 +992,11 @@ $("content").addEventListener("submit", event => {
 updateHeader();
 navigate("dashboard");
 
-/* ===== GRID KARTU SEIMBANG ===== */
+
+/* ===== PERBAIKAN KARTU DASHBOARD ===== */
 
 @media (max-width: 700px) {
+
   .summary-grid {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -1002,33 +1004,45 @@ navigate("dashboard");
     align-items: stretch !important;
   }
 
-  /* Kotak terakhir pada jumlah ganjil berada di tengah */
+  .summary-grid > .stat-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Kotak ketiga diposisikan di tengah */
   .summary-grid > .stat-card:last-child:nth-child(odd):not(:first-child) {
     grid-column: 1 / -1 !important;
     width: calc(50% - 6px) !important;
     justify-self: center !important;
   }
 
-  /* Semua kotak memiliki ukuran yang konsisten */
-  .summary-grid > .stat-card {
-    box-sizing: border-box !important;
-    width: 100%;
-    min-width: 0 !important;
-    margin: 0 !important;
+  .stat-card {
+    min-height: 125px;
+    padding: 14px !important;
   }
 
-  /* Tata letak panel informasi */
+  .stat-card strong {
+    font-size: 18px !important;
+    overflow-wrap: anywhere;
+  }
+
   .content-grid {
-    display: grid !important;
     grid-template-columns: 1fr !important;
-    gap: 14px !important;
   }
 
-  /* Menu cepat tetap seimbang */
   .quick-grid {
-    display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px !important;
   }
 }
 
+@media (max-width: 380px) {
+  .summary-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .summary-grid > .stat-card:last-child:nth-child(odd):not(:first-child) {
+    grid-column: auto !important;
+    width: 100% !important;
+  }
+}
