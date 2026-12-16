@@ -630,3 +630,61 @@ tr:hover td {
     justify-self: center;
   }
 }
+
+/* DASHBOARD HP */
+@media (max-width: 700px) {
+
+  /* Ringkasan: pengeluaran menjadi satu baris penuh */
+  .dashboard-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .dashboard-summary-grid .expense-wide {
+    display: block;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .dashboard-summary-grid .expense-wide .stat-card {
+    width: 100%;
+    min-height: 105px;
+  }
+
+  /* Total keseluruhan di atas Cash dan QRIS */
+  .money-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .money-total {
+    display: block;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .money-total .stat-card {
+    width: 100%;
+    min-height: 105px;
+  }
+
+  .money-subcards {
+    display: contents;
+  }
+
+  /* Menu cepat tiga tombol satu baris */
+  .dashboard-quick-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+
+  .dashboard-quick-grid .quick-button {
+    min-width: 0;
+    padding: 12px 5px;
+  }
+
+  .dashboard-quick-grid .quick-button strong {
+    font-size: 11px;
+  }
+}
