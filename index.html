@@ -1,88 +1,119 @@
+
+
 <!DOCTYPE html>
+
 <html lang="id">
+
 <head>
+
   <meta charset="UTF-8">
+
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <meta name="theme-color" content="#087443">
-  <title>Warung Manager</title>
-<link rel="stylesheet" href="/warung-manager/style.css?v=2">
+
+  <title>Pembukuan Toko</title>
+
+  <link rel="stylesheet" href="style.css?v=3">
+
 </head>
+
 <body>
+
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-logo">W</div>
-      <div>
-        <h1>WARUNG<span>MANAGER</span></h1>
-        <p>MINIMARKET MANAGEMENT SYSTEM</p>
-      </div>
-    </div>
-    <div class="topbar-right">
-      <span class="status-dot"></span>
-      <span>Sistem Aktif</span>
-    </div>
+
+    <h1>Pembukuan Toko</h1>
+
   </header>
 
   <div class="app-layout">
+
     <aside class="sidebar">
-      <div class="store-card">
-        <div class="store-avatar">W</div>
-        <div>
-          <strong>Warung Saya</strong>
-          <small>Manajemen Toko</small>
-        </div>
-      </div>
+
       <p class="nav-label">MENU UTAMA</p>
+
       <nav class="menu" id="menu">
-        <button data-page="dashboard" class="active"><span>⌂</span>Dashboard</button>
-        <button data-page="sales"><span>▣</span>Rekap Penjualan</button>
+
+        <button data-page="dashboard" class="active"><span>⌂</span>Home</button>
+
+        <button data-page="sales"><span>▣</span>Penjualan</button>
+
         <button data-page="products"><span>▦</span>Barang & Stok</button>
-        <button data-page="pending"><span>◷</span>Barang Belum Terdaftar</button>
-        <button data-page="purchases"><span>＋</span>Pembelian Stok</button>
-        <button data-page="capital"><span>◈</span>Modal & Saldo</button>
-        <button data-page="expenses"><span>↘</span>Pengeluaran</button>
+
         <button data-page="reports"><span>▤</span>Laporan</button>
+
+        <button data-page="more"><span>•••</span>Lainnya</button>
+
       </nav>
-      <div class="sidebar-footer">
-        <strong>WARUNG MANAGER</strong>
-        <small>Kelola toko lebih mudah.</small>
-      </div>
+
     </aside>
 
     <main class="main-area">
+
       <div class="mobile-heading">
-        <div>
-          <small>MINIMARKET MANAGEMENT</small>
-          <h2 id="mobilePageTitle">Dashboard</h2>
-        </div>
-        <div class="mobile-avatar">W</div>
+
+        <h2 id="mobilePageTitle">Dashboard</h2>
+
       </div>
 
       <div class="page-top">
+
         <div>
-          <p class="eyebrow">RINGKASAN TOKO</p>
+
+          <p class="eyebrow">PEMBUKUAN TOKO</p>
+
           <h2 id="pageTitle">Dashboard</h2>
-          <p id="pageDescription">Pantau aktivitas dan keuangan warung.</p>
+
+          <p id="pageDescription">Pantau aktivitas dan keuangan toko.</p>
+
         </div>
+
         <div class="today-label" id="todayLabel"></div>
+
       </div>
 
       <section id="content"></section>
 
-      <footer class="footer">
-        <strong>WARUNG MANAGER</strong>
-        <span>Sistem pencatatan dan pengelolaan warung</span>
-      </footer>
     </main>
+
   </div>
 
   <nav class="bottom-nav" id="bottomNav">
-    <button data-page="dashboard" class="active"><span>⌂</span><small>Home</small></button>
-    <button data-page="sales"><span>▣</span><small>Penjualan</small></button>
-    <button data-page="products"><span>▦</span><small>Stok</small></button>
-    <button data-page="reports"><span>▤</span><small>Laporan</small></button>
-    <button data-page="more"><span>•••</span><small>Lainnya</small></button>
+
+    <button data-page="dashboard" class="active">
+
+      <span>⌂</span><small>Home</small>
+
+    </button>
+
+    <button data-page="sales">
+
+      <span>▣</span><small>Penjualan</small>
+
+    </button>
+
+    <button data-page="products">
+
+      <span>▦</span><small>Stok</small>
+
+    </button>
+
+    <button data-page="reports">
+
+      <span>▤</span><small>Laporan</small>
+
+    </button>
+
+    <button data-page="more">
+
+      <span>•••</span><small>Lainnya</small>
+
+    </button>
+
   </nav>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
+
 </body>
+
 </html>
