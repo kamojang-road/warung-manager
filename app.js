@@ -254,17 +254,32 @@ document.addEventListener("change", event => {
   }
 });
 
+
 function dashboardPage() {
   setTitle("Dashboard", "Ringkasan aktivitas dan keuangan toko.");
 
   const date = today();
   const sales = db.sales.filter(x => x.date === date);
-  const expenses = db.expenses.filter(
-    x => x.date === date && x.type === "Operasional"
+
+  const purchases = db.purchases.filter(x => x.date === date);
+  const expenses = db.expenses.filter(x => x.date === date);
+
+  const operational = expenses
+    .filter(x => x.type === "Operasional")
+    .reduce((s, x) => s + num(x.amount), 0);
+
+  const prive = expenses
+    .filter(x => x.type === "Prive")
+    .reduce((s, x) => s + num(x.amount), 0);
+
+  const purchaseTotal = purchases.reduce(
+    (s, x) => s + num(x.total), 0
   );
 
+  const totalExpense = operational + prive;
+  const totalOutflow = purchaseTotal + totalExpense;
+
   const omzet = sales.reduce((s, x) => s + num(x.total), 0);
-  const expense = expenses.reduce((s, x) => s + num(x.amount), 0);
   const cash = num(db.cash);
   const bank = num(db.bank);
   const pending = getPendingItems();
@@ -273,9 +288,10 @@ function dashboardPage() {
     <div class="summary-grid dashboard-summary-grid">
       ${stat("Omzet Hari Ini", rupiah(omzet), "↗", "green", "Penjualan hari ini")}
       ${stat("Total Omzet Keseluruhan", rupiah(totalOmzet()), "▤", "blue", "Sejak pembukuan dimulai")}
-      <div class="expense-wide">
-        ${stat("Pengeluaran Hari Ini", rupiah(expense), "↘", "red", "Biaya operasional hari ini")}
-      </div>
+      ${stat("Pembelian Stok Hari Ini", rupiah(purchaseTotal), "＋", "orange", "Pembelian barang dagangan")}
+      ${stat("Pengeluaran Operasional", rupiah(operational), "↘", "red", "Biaya operasional toko")}
+      ${stat("Pengambilan Pribadi", rupiah(prive), "−", "orange", "Prive hari ini")}
+      ${stat("TOTAL UANG KELUAR", rupiah(totalOutflow), "↘", "red", "Pembelian stok + seluruh pengeluaran")}
     </div>
 
     ${panel("TOTAL UANG YANG TERSEDIA", "Gabungan uang tunai dan QRIS.", `
@@ -302,7 +318,10 @@ function dashboardPage() {
       ${panel("Aktivitas Hari Ini", "Ringkasan pencatatan hari ini.", `
         <div class="info-row"><span>Catatan barang terjual</span><strong>${sales.length}</strong></div>
         <div class="info-row"><span>Omzet hari ini</span><strong class="positive">${rupiah(omzet)}</strong></div>
-        <div class="info-row"><span>Pengeluaran hari ini</span><strong>${rupiah(expense)}</strong></div>
+        <div class="info-row"><span>Pembelian stok</span><strong>${rupiah(purchaseTotal)}</strong></div>
+        <div class="info-row"><span>Pengeluaran operasional</span><strong>${rupiah(operational)}</strong></div>
+        <div class="info-row"><span>Pengambilan pribadi</span><strong>${rupiah(prive)}</strong></div>
+        <div class="info-row"><span>Total uang keluar</span><strong>${rupiah(totalOutflow)}</strong></div>
         <div class="info-row"><span>Barang belum terdaftar</span><strong>${pending.length} jenis</strong></div>
       `)}
       ${panel("Informasi Persediaan", "Kondisi persediaan toko.", `
@@ -313,6 +332,7 @@ function dashboardPage() {
     </div>
   `;
 }
+
 
 function productsPage() {
   setTitle("Barang & Stok", "Atur satuan dasar dan konversi pembelian barang.");
@@ -759,17 +779,29 @@ function expensesPage() {
   `;
 }
 
+
 function reportsPage() {
-  setTitle("Laporan", "Ringkasan omzet, HPP, dan keuntungan toko.");
+  setTitle("Laporan", "Ringkasan omzet, pembelian, pengeluaran, dan keuntungan toko.");
 
   const omzet = totalOmzet();
   const cogs = totalHPP();
   const operational = totalOperasional();
   const gross = omzet - cogs;
   const net = gross - operational;
+
+  const purchaseTotal = db.purchases.reduce(
+    (s, x) => s + num(x.total), 0
+  );
+
   const prive = db.expenses
     .filter(x => x.type === "Prive")
     .reduce((s, x) => s + num(x.amount), 0);
+
+  const allExpenses = db.expenses.reduce(
+    (s, x) => s + num(x.amount), 0
+  );
+
+  const totalOutflow = purchaseTotal + allExpenses;
 
   $("content").innerHTML = `
     ${panel("Ringkasan Keuangan", "Akumulasi seluruh transaksi yang sudah dicatat.", `
@@ -779,17 +811,31 @@ function reportsPage() {
         ${stat("Laba Kotor", rupiah(gross), "◈", "orange", "Omzet dikurangi HPP")}
         ${stat("Laba Bersih", rupiah(net), "✓", "green", "Setelah biaya operasional")}
       </div>
+
+      <h3>Rincian Uang Keluar</h3>
+      <div class="info-row"><span>Pembelian stok</span><strong>${rupiah(purchaseTotal)}</strong></div>
       <div class="info-row"><span>Pengeluaran operasional</span><strong>${rupiah(operational)}</strong></div>
       <div class="info-row"><span>Pengambilan pribadi</span><strong>${rupiah(prive)}</strong></div>
+      <div class="info-row"><span>Total uang keluar</span><strong>${rupiah(totalOutflow)}</strong></div>
+
+      <h3>Posisi Uang dan Persediaan</h3>
       <div class="info-row"><span>Uang Cash</span><strong>${rupiah(db.cash)}</strong></div>
       <div class="info-row"><span>Saldo QRIS</span><strong>${rupiah(db.bank)}</strong></div>
       <div class="info-row"><span>Total uang tersedia</span><strong>${rupiah(num(db.cash) + num(db.bank))}</strong></div>
       <div class="info-row"><span>Nilai stok saat ini</span><strong>${rupiah(stockValue())}</strong></div>
-      <p class="hint">Laba bersih = omzet - HPP barang terjual - biaya operasional. Prive tidak mengurangi laba.</p>
+
+      <p class="hint">
+        Laba bersih = omzet - HPP barang terjual - biaya operasional.
+        Pembelian stok tidak langsung mengurangi laba karena modal barang
+        dihitung sebagai HPP ketika barang terjual. Prive juga tidak
+        mengurangi laba.
+      </p>
+
       <button class="btn" data-page="sharing">Lihat Pembagian Keuntungan</button>
     `)}
   `;
 }
+
 
 function dateOffset(daysAgo) {
   const d = new Date();
